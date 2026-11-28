@@ -22,176 +22,128 @@
       let style = document.createElement("style");
       style.textContent = `
         html.nte-analyze-trade-open{overflow:hidden!important}
-        .nte-analyze-trade-modal{position:fixed!important;inset:0!important;z-index:2147483630!important;display:grid!important;place-items:center!important;padding:24px!important;background:rgba(8,10,14,.74)!important;backdrop-filter:blur(18px) saturate(120%);animation:nteAnalyzeModalIn .16s ease;pointer-events:auto!important}
-        .nte-analyze-trade-window{position:relative!important;display:flex;flex-direction:column;width:min(1040px,84vw,100%);height:min(92vh,940px);max-height:min(92vh,940px);overflow:hidden;border-radius:20px;background:radial-gradient(1200px 600px at 0% -20%,rgba(129,140,248,.08),transparent 55%),radial-gradient(900px 500px at 100% 120%,rgba(52,211,153,.05),transparent 50%),#181b24;border:1px solid rgba(255,255,255,.08);box-shadow:0 32px 80px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.025) inset;color:#e8eaed;font-family:'Inter','Segoe UI',Roboto,system-ui,sans-serif;font-variant-numeric:tabular-nums;animation:nteAnalyzeWindowIn .22s cubic-bezier(.2,.8,.2,1)}
-        .light-theme .nte-analyze-trade-window{background:radial-gradient(1200px 600px at 0% -20%,rgba(99,102,241,.05),transparent 55%),#fcfcfd;border-color:rgba(15,23,42,.08);box-shadow:0 28px 70px rgba(15,23,42,.16);color:#0f172a}
-        .nte-analyze-trade-topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 24px;border-bottom:1px solid rgba(255,255,255,.06);flex:0 0 auto;background:linear-gradient(180deg,rgba(255,255,255,.02),transparent)}
-        .light-theme .nte-analyze-trade-topbar{border-bottom-color:rgba(15,23,42,.07);background:linear-gradient(180deg,rgba(15,23,42,.015),transparent)}
-        .nte-analyze-trade-brand{display:flex;align-items:center;gap:14px;min-width:0}
-        .nte-analyze-trade-brand-mark{display:flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:12px;overflow:hidden;flex:0 0 auto;background:#100b2a;box-shadow:0 0 0 1px rgba(255,255,255,.22),0 0 0 2px rgba(255,255,255,.03)}
-        .light-theme .nte-analyze-trade-brand-mark{background:#100b2a;box-shadow:0 0 0 1px rgba(255,255,255,.2),0 0 0 2px rgba(255,255,255,.025)}
+        .nte-analyze-trade-modal{position:fixed!important;inset:0!important;z-index:2147483630!important;display:grid!important;place-items:center!important;padding:24px!important;background:rgba(6,8,12,.72)!important;backdrop-filter:blur(10px);animation:nteAnalyzeModalIn .16s ease;pointer-events:auto!important}
+        .nte-analyze-trade-window{position:relative!important;display:flex;flex-direction:column;width:min(940px,100%);max-height:min(92vh,940px);overflow:hidden;border-radius:16px;background:#131722;border:1px solid rgba(148,163,184,.16);box-shadow:0 30px 80px rgba(0,0,0,.55);color:#e6ebf5;font-family:'Builder Sans','Inter','Segoe UI',Roboto,system-ui,sans-serif;font-variant-numeric:tabular-nums;animation:nteAnalyzeWindowIn .2s cubic-bezier(.2,.8,.2,1)}
+        .nte-analyze-trade-window:focus{outline:none}
+        .light-theme .nte-analyze-trade-window{background:#fff;border-color:rgba(15,23,42,.1);box-shadow:0 28px 70px rgba(15,23,42,.18);color:#16202e}
+        .nte-analyze-trade-topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 16px 14px 20px;border-bottom:1px solid rgba(148,163,184,.12);flex:0 0 auto}
+        .light-theme .nte-analyze-trade-topbar{border-bottom-color:rgba(15,23,42,.08)}
+        .nte-analyze-trade-brand{display:flex;align-items:center;gap:10px;min-width:0}
+        .nte-analyze-trade-brand-mark{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;overflow:hidden;flex:0 0 auto;background:#100b2a}
         .nte-analyze-trade-brand-mark img{width:100%;height:100%;object-fit:cover}
-        .nte-analyze-trade-brand-mark span{font-size:16px;font-weight:800;color:#9ca3af}
-        .nte-analyze-trade-brand-text{min-width:0;display:flex;flex-direction:column;gap:4px}
-        .nte-analyze-trade-brand-title{font-size:17px;font-weight:800;letter-spacing:-.015em;line-height:1;color:#f3f4f6}
-        .light-theme .nte-analyze-trade-brand-title{color:#0f172a}
-        .nte-analyze-trade-brand-sub{font-size:11px;font-weight:650;text-transform:uppercase;letter-spacing:.12em;color:#9ca3af;line-height:1}
-        .nte-analyze-trade-close{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:10px;border:0;background:transparent;color:#9ca3af;cursor:pointer;font:inherit;font-size:22px;line-height:1;transition:background-color .15s,color .15s}
-        .light-theme .nte-analyze-trade-close{color:#64748b}
-        .nte-analyze-trade-close:hover{background:rgba(255,255,255,.06);color:#f3f4f6}
-        .light-theme .nte-analyze-trade-close:hover{background:rgba(15,23,42,.06);color:#0f172a}
-        .nte-analyze-trade-body{flex:1;min-height:0;overflow:auto;padding:24px;display:flex;flex-direction:column;gap:18px;scrollbar-width:thin}
-        .nte-analyze-trade-verdict{position:relative;display:flex;align-items:center;gap:20px;padding:22px 24px;border-radius:16px;background:#222632;border:1px solid rgba(255,255,255,.06);overflow:hidden}
-        .light-theme .nte-analyze-trade-verdict{background:#f8fafc;border-color:rgba(15,23,42,.07)}
-        .nte-analyze-trade-verdict.is-bad{background:linear-gradient(90deg,rgba(239,68,68,.1),rgba(239,68,68,.02) 60%),#222632;border-color:rgba(239,68,68,.22)}
-        .light-theme .nte-analyze-trade-verdict.is-bad{background:linear-gradient(90deg,rgba(239,68,68,.07),#fff 60%);border-color:rgba(239,68,68,.2)}
-        .nte-analyze-trade-verdict.is-good{background:linear-gradient(90deg,rgba(16,185,129,.1),rgba(16,185,129,.02) 60%),#222632;border-color:rgba(16,185,129,.22)}
-        .light-theme .nte-analyze-trade-verdict.is-good{background:linear-gradient(90deg,rgba(16,185,129,.07),#fff 60%);border-color:rgba(16,185,129,.2)}
-        .nte-analyze-trade-verdict.is-warn{background:linear-gradient(90deg,rgba(245,158,11,.1),rgba(245,158,11,.02) 60%),#222632;border-color:rgba(245,158,11,.22)}
-        .light-theme .nte-analyze-trade-verdict.is-warn{background:linear-gradient(90deg,rgba(245,158,11,.07),#fff 60%);border-color:rgba(245,158,11,.2)}
-        .nte-analyze-trade-verdict-icon{flex:0 0 auto;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:#9ca3af}
-        .nte-analyze-trade-verdict-icon svg{width:23px;height:23px}
-        .nte-analyze-trade-verdict.is-bad .nte-analyze-trade-verdict-icon{background:rgba(239,68,68,.14);border-color:rgba(239,68,68,.32);color:#f87171}
-        .light-theme .nte-analyze-trade-verdict.is-bad .nte-analyze-trade-verdict-icon{color:#dc2626}
-        .nte-analyze-trade-verdict.is-good .nte-analyze-trade-verdict-icon{background:rgba(16,185,129,.14);border-color:rgba(16,185,129,.32);color:#34d399}
-        .light-theme .nte-analyze-trade-verdict.is-good .nte-analyze-trade-verdict-icon{color:#059669}
-        .nte-analyze-trade-verdict.is-warn .nte-analyze-trade-verdict-icon{background:rgba(245,158,11,.14);border-color:rgba(245,158,11,.32);color:#fbbf24}
-        .light-theme .nte-analyze-trade-verdict.is-warn .nte-analyze-trade-verdict-icon{color:#d97706}
-        .nte-analyze-trade-verdict-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;color:#f3f4f6}
-        .light-theme .nte-analyze-trade-verdict-copy{color:#0f172a}
-        .nte-analyze-trade-verdict-title{font-size:18px;font-weight:850;letter-spacing:0;line-height:1.28;color:inherit}
-        .nte-analyze-trade-verdict-action{font-size:13px;font-weight:600;line-height:1.45;color:#cbd5e1}
-        .light-theme .nte-analyze-trade-verdict-action{color:#475569}
-        .nte-analyze-trade-reasons{padding:20px 22px;border-radius:15px;background:#222632;border:1px solid rgba(255,255,255,.06)}
-        .light-theme .nte-analyze-trade-reasons{background:#f8fafc;border-color:rgba(15,23,42,.07)}
-        .nte-analyze-trade-reasons-title{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:.12em;color:#9ca3af;margin-bottom:14px}
-        .nte-analyze-trade-reasons-title:before{content:"";width:18px;height:1px;background:currentColor;opacity:.5}
-        .nte-analyze-trade-reasons-title:after{content:"";flex:1;height:1px;background:currentColor;opacity:.18}
-        .nte-analyze-trade-reason-list{display:flex;flex-direction:column;gap:12px;margin:0;padding:0;list-style:none}
-        .nte-analyze-trade-reason{position:relative;padding-left:22px;font-size:14px;line-height:1.58;color:#cbd5e1}
-        .light-theme .nte-analyze-trade-reason{color:#475569}
-        .nte-analyze-trade-reason:before{content:"";position:absolute;left:5px;top:9px;width:7px;height:7px;border-radius:50%;background:#6b7280}
+        .nte-analyze-trade-brand-text{min-width:0;display:flex;flex-direction:column;gap:2px}
+        .nte-analyze-trade-brand-title{font-size:15px;font-weight:800;letter-spacing:-.01em;line-height:1.2}
+        .nte-analyze-trade-close{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:8px;border:0;background:transparent;color:inherit;opacity:.6;cursor:pointer;font:inherit;font-size:20px;line-height:1;transition:background-color .15s,opacity .15s}
+        .nte-analyze-trade-close:hover{opacity:1;background:rgba(148,163,184,.14)}
+        .nte-analyze-trade-body{flex:1 1 auto;min-height:0;overflow:auto;padding:18px 20px 16px;display:flex;flex-direction:column;gap:14px;scrollbar-width:thin}
+        .nte-analyze-trade-body>*{flex-shrink:0}
+        .nte-analyze-trade-verdict{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:12px;background:rgba(148,163,184,.07);border:1px solid rgba(148,163,184,.14)}
+        .light-theme .nte-analyze-trade-verdict{background:rgba(15,23,42,.03);border-color:rgba(15,23,42,.08)}
+        .nte-analyze-trade-verdict.is-good{background:rgba(34,197,94,.1);border-color:rgba(34,197,94,.28)}
+        .nte-analyze-trade-verdict.is-bad{background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.28)}
+        .nte-analyze-trade-verdict.is-warn{background:rgba(245,158,11,.1);border-color:rgba(245,158,11,.28)}
+        .light-theme .nte-analyze-trade-verdict.is-good{background:rgba(22,163,74,.07);border-color:rgba(22,163,74,.25)}
+        .light-theme .nte-analyze-trade-verdict.is-bad{background:rgba(220,38,38,.06);border-color:rgba(220,38,38,.22)}
+        .light-theme .nte-analyze-trade-verdict.is-warn{background:rgba(217,119,6,.07);border-color:rgba(217,119,6,.24)}
+        .nte-analyze-trade-verdict-icon{flex:0 0 auto;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:rgba(148,163,184,.14);color:inherit}
+        .nte-analyze-trade-verdict-icon svg{width:20px;height:20px}
+        .nte-analyze-trade-verdict.is-good .nte-analyze-trade-verdict-icon{background:#22c55e;color:#04210f}
+        .nte-analyze-trade-verdict.is-bad .nte-analyze-trade-verdict-icon{background:#ef4444;color:#2a0606}
+        .nte-analyze-trade-verdict.is-warn .nte-analyze-trade-verdict-icon{background:#f59e0b;color:#2a1a02}
+        .nte-analyze-trade-panel.is-loading .nte-analyze-trade-verdict-icon svg{animation:nteAnalyzeSpin 1.2s linear infinite}
+        .nte-analyze-trade-verdict-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+        .nte-analyze-trade-verdict-title{font-size:17px;font-weight:800;letter-spacing:-.01em;line-height:1.3}
+        .nte-analyze-trade-verdict-action{font-size:13px;line-height:1.45;opacity:.78}
+        .nte-analyze-trade-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:12px;border:1px solid rgba(148,163,184,.14);overflow:hidden}
+        .light-theme .nte-analyze-trade-summary{border-color:rgba(15,23,42,.09)}
+        .nte-analyze-trade-stat{display:flex;flex-direction:column;gap:3px;padding:12px 14px;min-width:0}
+        .nte-analyze-trade-stat+.nte-analyze-trade-stat{border-left:1px solid rgba(148,163,184,.12)}
+        .light-theme .nte-analyze-trade-stat+.nte-analyze-trade-stat{border-left-color:rgba(15,23,42,.08)}
+        .nte-analyze-trade-stat-label{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.55}
+        .nte-analyze-trade-stat-value{font-size:18px;font-weight:800;letter-spacing:-.01em;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .nte-analyze-trade-stat-value small{margin-left:4px;font-size:12px;font-weight:700;opacity:.8}
+        .nte-analyze-trade-stat-sub{font-size:11.5px;opacity:.62}
+        .nte-analyze-trade-stat.is-up .nte-analyze-trade-stat-value{color:#4ade80}
+        .nte-analyze-trade-stat.is-down .nte-analyze-trade-stat-value{color:#f87171}
+        .light-theme .nte-analyze-trade-stat.is-up .nte-analyze-trade-stat-value{color:#15803d}
+        .light-theme .nte-analyze-trade-stat.is-down .nte-analyze-trade-stat-value{color:#b91c1c}
+        .nte-analyze-trade-reasons{padding:14px 16px;border-radius:12px;background:rgba(148,163,184,.05);border:1px solid rgba(148,163,184,.12)}
+        .light-theme .nte-analyze-trade-reasons{background:rgba(15,23,42,.025);border-color:rgba(15,23,42,.08)}
+        .nte-analyze-trade-reasons-title{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.55;margin-bottom:10px}
+        .nte-analyze-trade-reason-list{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+        .nte-analyze-trade-reason{position:relative;padding-left:16px;font-size:13px;line-height:1.55;opacity:.88}
+        .nte-analyze-trade-reason:before{content:"";position:absolute;left:2px;top:8px;width:6px;height:6px;border-radius:50%;background:#94a3b8}
         .nte-analyze-trade-reasons.is-bad .nte-analyze-trade-reason:before{background:#ef4444}
-        .nte-analyze-trade-reasons.is-good .nte-analyze-trade-reason:before{background:#10b981}
+        .nte-analyze-trade-reasons.is-good .nte-analyze-trade-reason:before{background:#22c55e}
         .nte-analyze-trade-reasons.is-warn .nte-analyze-trade-reason:before{background:#f59e0b}
-        .nte-analyze-trade-reason strong{font-weight:700;color:#f3f4f6}
-        .light-theme .nte-analyze-trade-reason strong{color:#0f172a}
-        .nte-analyze-trade-sides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;flex:1 1 auto;min-height:0}
-        .nte-analyze-trade-side{position:relative;display:flex;flex-direction:column;min-height:0;padding:20px;border-radius:16px;background:#222632;border:1px solid rgba(255,255,255,.06);overflow:hidden}
-        .light-theme .nte-analyze-trade-side{background:#f8fafc;border-color:rgba(15,23,42,.07)}
-        .nte-analyze-trade-side:before{content:"";position:absolute;left:0;right:0;top:0;height:3px}
-        .nte-analyze-trade-side.is-give:before{background:#ef4444}
-        .nte-analyze-trade-side.is-receive:before{background:#10b981}
-        .nte-analyze-trade-side-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid rgba(255,255,255,.05)}
-        .light-theme .nte-analyze-trade-side-head{border-bottom-color:rgba(15,23,42,.06)}
-        .nte-analyze-trade-side-kicker{font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:.1em;color:#9ca3af}
-        .nte-analyze-trade-side-title{margin-top:5px;font-size:16px;font-weight:800;letter-spacing:-.025em;color:#e5e7eb}
-        .light-theme .nte-analyze-trade-side-title{color:#0f172a}
+        .nte-analyze-trade-reason strong{font-weight:800}
+        .nte-analyze-trade-sides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+        .nte-analyze-trade-side{display:flex;flex-direction:column;min-width:0;padding:12px;border-radius:12px;background:rgba(148,163,184,.05);border:1px solid rgba(148,163,184,.12);box-shadow:inset 0 3px 0 var(--nte-side-accent,transparent)}
+        .light-theme .nte-analyze-trade-side{background:rgba(15,23,42,.025);border-color:rgba(15,23,42,.08)}
+        .nte-analyze-trade-side.is-give{--nte-side-accent:rgba(239,68,68,.75)}
+        .nte-analyze-trade-side.is-receive{--nte-side-accent:rgba(34,197,94,.75)}
+        .nte-analyze-trade-side-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:2px 2px 10px}
+        .nte-analyze-trade-side-kicker{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.55}
+        .nte-analyze-trade-side-title{margin-top:3px;font-size:13px;font-weight:700;opacity:.85}
         .nte-analyze-trade-side-totals{text-align:right}
-        .nte-analyze-trade-side-total{font-size:18px;font-weight:850;letter-spacing:-.025em;line-height:1;color:#e5e7eb}
-        .light-theme .nte-analyze-trade-side-total{color:#0f172a}
-        .nte-analyze-trade-side-rap{margin-top:5px;font-size:11px;color:#9ca3af}
-        .nte-analyze-trade-items{display:grid;align-content:start;gap:9px;flex:1 1 auto;min-height:0;overflow:auto;padding-right:2px;scrollbar-width:thin}
-        .nte-analyze-trade-item{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:center;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.05);transition:background-color .15s,border-color .15s,transform .15s}
-        .light-theme .nte-analyze-trade-item{background:#fff;border-color:rgba(15,23,42,.06)}
-        .nte-analyze-trade-item:hover{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.1);transform:translateY(-1px)}
-        .light-theme .nte-analyze-trade-item:hover{background:#fafbfc;border-color:rgba(15,23,42,.1)}
-        .nte-analyze-trade-thumb{width:44px;height:44px;border-radius:10px;object-fit:contain;background:#1a1d26;border:1px solid rgba(255,255,255,.05)}
-        .light-theme .nte-analyze-trade-thumb{background:#e2e8f0;border-color:rgba(15,23,42,.06)}
-        .nte-analyze-trade-thumb.nte-history-thumb--empty{display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#9ca3af}
-        .nte-analyze-trade-robux-mark{display:flex;align-items:center;justify-content:center;background:rgba(245,158,11,.08);border-color:rgba(245,158,11,.2);font-size:12px;font-weight:800;color:#f59e0b}
+        .nte-analyze-trade-side-total{font-size:17px;font-weight:800;letter-spacing:-.01em;line-height:1.1}
+        .nte-analyze-trade-side-rap{margin-top:3px;font-size:11.5px;opacity:.6}
+        .nte-analyze-trade-items{display:grid;gap:6px;max-height:340px;overflow:auto;scrollbar-width:thin}
+        .nte-analyze-trade-item{display:grid;grid-template-columns:40px minmax(0,1fr);gap:10px;align-items:center;padding:8px;border-radius:10px;background:rgba(148,163,184,.06)}
+        .light-theme .nte-analyze-trade-item{background:#fff;box-shadow:inset 0 0 0 1px rgba(15,23,42,.06)}
+        .nte-analyze-trade-thumb{width:40px;height:40px;border-radius:8px;object-fit:contain;background:rgba(148,163,184,.12)}
+        .nte-analyze-trade-thumb.nte-history-thumb--empty{display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;opacity:.6}
+        .nte-analyze-trade-robux-mark{display:flex;align-items:center;justify-content:center;background:rgba(245,158,11,.12);font-size:12px;font-weight:800;color:#f59e0b}
         .nte-analyze-trade-item-copy{min-width:0}
-        .nte-analyze-trade-item-line{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
-        .nte-analyze-trade-item-name{min-width:0;font-size:13px;font-weight:650;line-height:1.35;word-break:break-word;color:#d1d5db}
-        .light-theme .nte-analyze-trade-item-name{color:#334155}
-        .nte-analyze-trade-item-main{font-size:13px;font-weight:850;line-height:1.25;white-space:nowrap;color:#f3f4f6}
-        .light-theme .nte-analyze-trade-item-main{color:#0f172a}
-        .nte-analyze-trade-item-meta{margin-top:3px;font-size:10px;line-height:1.35;color:#9ca3af}
-        .nte-analyze-trade-foot{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:auto;padding-top:14px;border-top:1px solid rgba(255,255,255,.05);flex-wrap:wrap}
-        .light-theme .nte-analyze-trade-foot{border-top-color:rgba(15,23,42,.06)}
-        .nte-analyze-trade-disclaimer{display:inline-flex;align-items:center;gap:8px;font-size:11px;line-height:1.45;color:#9ca3af;font-weight:500;flex:1;min-width:0}
-        .nte-analyze-trade-disclaimer svg{flex:0 0 auto;width:13px;height:13px;opacity:.7}
-        .nte-analyze-trade-credit a{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);color:#9ca3af;text-decoration:none;font-size:11px;font-weight:650;transition:opacity .15s,border-color .15s,color .15s}
-        .light-theme .nte-analyze-trade-credit a{background:#f1f5f9;border-color:rgba(15,23,42,.07);color:#475569}
-        .light-theme .nte-analyze-trade-brand-sub,.light-theme .nte-analyze-trade-reasons-title,.light-theme .nte-analyze-trade-side-kicker,.light-theme .nte-analyze-trade-side-rap,.light-theme .nte-analyze-trade-thumb.nte-history-thumb--empty,.light-theme .nte-analyze-trade-item-meta,.light-theme .nte-analyze-trade-disclaimer{color:#6b7280}
-        .nte-analyze-trade-credit a:hover{border-color:rgba(141,223,215,.32);color:#cbd5e1}
-        .light-theme .nte-analyze-trade-credit a:hover{color:#334155}
-        .nte-analyze-trade-credit img{width:16px;height:16px;border-radius:4px;object-fit:contain;background:transparent}
-        .nte-analyze-trade-loader{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+        .nte-analyze-trade-item-line{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+        .nte-analyze-trade-item-name{min-width:0;font-size:13px;font-weight:700;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .nte-analyze-trade-item-main{font-size:13px;font-weight:800;line-height:1.3;white-space:nowrap}
+        .nte-analyze-trade-item-meta{margin-top:3px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:11.5px;line-height:1.3}
+        .nte-analyze-trade-item-meta>span:first-child:not(.nte-analyze-trade-chip){opacity:.62}
+        .nte-analyze-trade-chip{display:inline-flex;align-items:center;padding:1px 6px;border-radius:5px;font-size:10.5px;font-weight:700;line-height:1.4;background:rgba(148,163,184,.14)}
+        .nte-analyze-trade-chip[data-level="3"],.nte-analyze-trade-chip[data-level="4"]{background:rgba(34,197,94,.14);color:#4ade80}
+        .nte-analyze-trade-chip[data-level="0"],.nte-analyze-trade-chip[data-level="1"]{background:rgba(239,68,68,.14);color:#f87171}
+        .light-theme .nte-analyze-trade-chip[data-level="3"],.light-theme .nte-analyze-trade-chip[data-level="4"]{color:#15803d}
+        .light-theme .nte-analyze-trade-chip[data-level="0"],.light-theme .nte-analyze-trade-chip[data-level="1"]{color:#b91c1c}
+        .nte-analyze-trade-chip.is-warn{background:rgba(245,158,11,.16);color:#fbbf24}
+        .light-theme .nte-analyze-trade-chip.is-warn{color:#b45309}
+        .nte-analyze-trade-chip.is-note{background:rgba(96,165,250,.16);color:#93c5fd}
+        .light-theme .nte-analyze-trade-chip.is-note{color:#1d4ed8}
+        .nte-analyze-trade-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:12px;border-top:1px solid rgba(148,163,184,.12);flex-wrap:wrap}
+        .light-theme .nte-analyze-trade-foot{border-top-color:rgba(15,23,42,.08)}
+        .nte-analyze-trade-disclaimer{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;line-height:1.45;opacity:.6;flex:1;min-width:0}
+        .nte-analyze-trade-disclaimer svg{flex:0 0 auto;width:13px;height:13px}
+        .nte-analyze-trade-credit a{display:inline-flex;align-items:center;gap:7px;min-height:28px;padding:0 10px;border-radius:999px;background:rgba(148,163,184,.1);color:inherit;text-decoration:none;font-size:11.5px;font-weight:700;opacity:.8;transition:opacity .15s,background-color .15s}
+        .nte-analyze-trade-credit a:hover{opacity:1;background:rgba(148,163,184,.18)}
+        .nte-analyze-trade-credit img{width:16px;height:16px;border-radius:4px;object-fit:contain}
+        .nte-analyze-trade-loader{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+        .nte-analyze-trade-loader .nte-analyze-trade-side{gap:10px;padding:14px}
+        .nte-analyze-trade-skel{display:block;height:40px;border-radius:10px;background:linear-gradient(90deg,rgba(148,163,184,.1),rgba(148,163,184,.22),rgba(148,163,184,.1));background-size:220% 100%;animation:nteAnalyzePulse 1.15s linear infinite}
+        .nte-analyze-trade-skel.is-head{height:14px;width:45%;border-radius:999px}
+        @keyframes nteAnalyzePulse{to{background-position:-220% 0}}
+        @keyframes nteAnalyzeSpin{to{transform:rotate(360deg)}}
         @keyframes nteAnalyzeModalIn{from{opacity:0}to{opacity:1}}
         @keyframes nteAnalyzeWindowIn{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+        @media (prefers-reduced-motion:reduce){.nte-analyze-trade-modal,.nte-analyze-trade-window,.nte-analyze-trade-skel,.nte-analyze-trade-verdict-icon svg{animation:none!important}}
         @media (max-width:700px){
           .nte-analyze-trade-modal{padding:max(8px,env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))!important;place-items:end center!important}
-          .nte-analyze-trade-window{width:100%;height:auto;max-height:calc(100dvh - 16px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));border-radius:18px}
-          .nte-analyze-trade-topbar{gap:10px;padding:14px 14px 12px}
-          .nte-analyze-trade-brand{gap:10px}
-          .nte-analyze-trade-brand-mark{width:34px;height:34px;border-radius:10px}
-          .nte-analyze-trade-brand-mark img{width:100%;height:100%;object-fit:cover}
-          .nte-analyze-trade-brand-title{font-size:15px;letter-spacing:0;line-height:1.15}
-          .nte-analyze-trade-brand-sub{font-size:10px;letter-spacing:.08em}
-          .nte-analyze-trade-close{width:34px;height:34px;border-radius:9px;font-size:20px}
+          .nte-analyze-trade-window{max-height:calc(100dvh - 16px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));border-radius:16px}
+          .nte-analyze-trade-topbar{padding:12px 12px 12px 14px}
           .nte-analyze-trade-body{gap:12px;padding:14px;overscroll-behavior:contain}
           .nte-analyze-trade-sides,.nte-analyze-trade-loader{grid-template-columns:minmax(0,1fr)}
-          .nte-analyze-trade-verdict{display:grid;grid-template-columns:34px minmax(0,1fr);align-items:start;gap:10px;padding:14px;border-radius:14px}
-          .nte-analyze-trade-verdict,.nte-analyze-trade-reasons,.nte-analyze-trade-side,.nte-analyze-trade-foot{flex-shrink:0}
-          .nte-analyze-trade-verdict-icon{width:34px;height:34px}
-          .nte-analyze-trade-verdict-icon svg{width:18px;height:18px}
-          .nte-analyze-trade-verdict-title{font-size:15px;line-height:1.28}
-          .nte-analyze-trade-verdict-action{font-size:12px;line-height:1.4}
-          .nte-analyze-trade-reasons{padding:14px;border-radius:14px}
-          .nte-analyze-trade-reasons-title{margin-bottom:10px;font-size:10px;letter-spacing:.08em}
-          .nte-analyze-trade-reason-list{gap:9px}
-          .nte-analyze-trade-reason{font-size:13px;line-height:1.48}
-          .nte-analyze-trade-sides{gap:12px;flex:0 0 auto;min-height:auto}
-          .nte-analyze-trade-side{min-height:auto;padding:14px;border-radius:14px}
-          .nte-analyze-trade-side-head{align-items:flex-start;margin-bottom:10px;padding-bottom:10px}
-          .nte-analyze-trade-side-title{font-size:15px}
-          .nte-analyze-trade-side-total{font-size:16px}
-          .nte-analyze-trade-items{overflow:visible;gap:8px;padding-right:0}
-          .nte-analyze-trade-item{grid-template-columns:38px minmax(0,1fr);gap:10px;padding:9px;border-radius:11px}
-          .nte-analyze-trade-thumb{width:38px;height:38px;border-radius:9px}
-          .nte-analyze-trade-item-line{display:grid;grid-template-columns:minmax(0,1fr);gap:3px}
-          .nte-analyze-trade-item-name{font-size:12px;line-height:1.3}
-          .nte-analyze-trade-item-main{font-size:13px;white-space:normal;text-align:left}
-          .nte-analyze-trade-foot{flex-direction:column;align-items:stretch;gap:8px;margin-top:0;padding-top:12px}
-          .nte-analyze-trade-disclaimer{align-items:flex-start;font-size:10px}
-          .nte-analyze-trade-credit{display:flex;justify-content:flex-start}
-          .nte-analyze-trade-credit a{width:max-content;max-width:100%;border-radius:10px}
+          .nte-analyze-trade-verdict{align-items:flex-start;gap:12px;padding:14px}
+          .nte-analyze-trade-verdict-icon{width:32px;height:32px}
+          .nte-analyze-trade-verdict-icon svg{width:17px;height:17px}
+          .nte-analyze-trade-verdict-title{font-size:15px}
+          .nte-analyze-trade-verdict-action{font-size:12px}
+          .nte-analyze-trade-stat{padding:10px}
+          .nte-analyze-trade-stat-value{font-size:14px;white-space:normal;overflow-wrap:anywhere}
+          .nte-analyze-trade-stat-value small{display:block;margin:2px 0 0;font-size:11px}
+          .nte-analyze-trade-items{max-height:none;overflow:visible}
+          .nte-analyze-trade-foot{flex-direction:column;align-items:flex-start;gap:8px}
         }
       `;
       document.head.appendChild(style);
-    }
-
-    function trade_offer_has_bundle_item(side) {
-      let offer_el = deps.get_offer_element(side);
-      let cards = offer_el?.querySelectorAll(
-        ".item-card-container[data-collectibleiteminstanceid], .trade-request-item[data-collectibleiteminstanceid], .trade-request-item:not(.blank-item):not(.draggable-border), .item-card-container",
-      );
-      if (!cards?.length) return false;
-      for (let card of cards) {
-        if (
-          card.querySelector('a[href*="/bundles/"]') ||
-          card.querySelector('[thumbnail-type="BundleThumbnail"]')
-        ) {
-          return true;
-        }
-        let cached_item = card.__nte_sales_item || null;
-        if (
-          cached_item?.itemType === "Bundle" ||
-          cached_item?.itemTarget?.itemType === "Bundle"
-        ) {
-          return true;
-        }
-      }
-      return false;
-    }
-
-    function trade_has_faces_or_bundles(local_items) {
-      if (trade_offer_has_bundle_item("self") || trade_offer_has_bundle_item("partner")) {
-        return true;
-      }
-      let items = [...(local_items?.give || []), ...(local_items?.receive || [])];
-      return items.some((item) => item?.isBundle === true);
     }
 
     function create_button(reference) {
@@ -561,25 +513,8 @@
               <div class="nte-analyze-trade-verdict-action">Checking value, demand, risk, and item quality.</div>
             </div>
           </div>
-          <div class="nte-analyze-trade-loader">
-            <div class="nte-history-loading-card">
-              <div class="nte-history-item-top">
-                <div class="nte-history-skel nte-history-skel-thumb"></div>
-                <div class="nte-history-item-copy">
-                  <div class="nte-history-skel nte-history-skel-line is-wide"></div>
-                  <div class="nte-history-skel nte-history-skel-line is-mid"></div>
-                </div>
-              </div>
-            </div>
-            <div class="nte-history-loading-card">
-              <div class="nte-history-item-top">
-                <div class="nte-history-skel nte-history-skel-thumb"></div>
-                <div class="nte-history-item-copy">
-                  <div class="nte-history-skel nte-history-skel-line is-wide"></div>
-                  <div class="nte-history-skel nte-history-skel-line is-mid"></div>
-                </div>
-              </div>
-            </div>
+          <div class="nte-analyze-trade-loader" aria-hidden="true">
+            ${'<div class="nte-analyze-trade-side"><span class="nte-analyze-trade-skel is-head"></span><span class="nte-analyze-trade-skel"></span><span class="nte-analyze-trade-skel"></span></div>'.repeat(2)}
           </div>
           ${render_credit()}
         </div>
@@ -613,6 +548,13 @@
       let primary = item?.value !== null && item?.value !== undefined ? format_value(item.value) : "N/A";
       let meta = "";
       if (item?.rap !== null && item?.rap !== undefined) meta = `RAP ${format_value(item.rap)}`;
+      // Rolimons scales: demand 0-4, plus projected / rare flags when the service sends them.
+      let demand_names = ["Terrible", "Low", "Normal", "High", "Amazing"];
+      let chips = [];
+      if (Number.isInteger(item?.demand) && demand_names[item.demand])
+        chips.push(`<span class="nte-analyze-trade-chip" data-level="${item.demand}">${demand_names[item.demand]} demand</span>`);
+      if (item?.projected) chips.push('<span class="nte-analyze-trade-chip is-warn">Projected</span>');
+      if (item?.rare) chips.push('<span class="nte-analyze-trade-chip is-note">Rare</span>');
       let thumb_url = local_item?.thumb || item?.thumb || item?.thumbnail || item?.image_url || "";
       let thumb_html = thumb_url
         ? `<img class="nte-analyze-trade-thumb" src="${attr_esc(thumb_url)}" alt="">`
@@ -625,7 +567,7 @@
               <div class="nte-analyze-trade-item-name">${esc(name)}</div>
               <div class="nte-analyze-trade-item-main">${esc(primary)}</div>
             </div>
-            ${meta ? `<div class="nte-analyze-trade-item-meta">${esc(meta)}</div>` : ""}
+            ${meta || chips.length ? `<div class="nte-analyze-trade-item-meta">${meta ? `<span>${esc(meta)}</span>` : ""}${chips.join("")}</div>` : ""}
           </div>
         </div>
       `;
@@ -673,6 +615,28 @@
       `;
     }
 
+    // You give / you get / difference (get - give), from the service's side totals. Null means unknown.
+    function render_summary(trade) {
+      let num = (v) => (v === null || v === undefined || v === "" ? NaN : Number(v));
+      let give = num(trade?.give?.total_value);
+      let get = num(trade?.receive?.total_value);
+      if (!Number.isFinite(give) || !Number.isFinite(get)) return "";
+      let diff = get - give;
+      let pct = give > 0 ? (diff / give) * 100 : null;
+      let tone = diff > 0 ? "is-up" : diff < 0 ? "is-down" : "";
+      let sign = diff > 0 ? "+" : diff < 0 ? "-" : "";
+      let pct_text = pct === null || !diff ? "" : Math.abs(pct) < 0.05 ? " (<0.1%)" : ` (${sign}${Math.abs(pct) >= 10 ? Math.round(Math.abs(pct)) : Math.abs(pct).toFixed(1)}%)`;
+      let rap_diff = num(trade?.receive?.total_rap) - num(trade?.give?.total_rap);
+      let rap_text = Number.isFinite(rap_diff) && rap_diff ? `RAP ${rap_diff > 0 ? "+" : "-"}${format_number(Math.abs(rap_diff))}` : "";
+      return `
+        <div class="nte-analyze-trade-summary">
+          <div class="nte-analyze-trade-stat"><span class="nte-analyze-trade-stat-label">You give</span><span class="nte-analyze-trade-stat-value">${esc(format_number(give))}</span></div>
+          <div class="nte-analyze-trade-stat"><span class="nte-analyze-trade-stat-label">You get</span><span class="nte-analyze-trade-stat-value">${esc(format_number(get))}</span></div>
+          <div class="nte-analyze-trade-stat ${tone}"><span class="nte-analyze-trade-stat-label">Difference</span><span class="nte-analyze-trade-stat-value">${diff ? `${sign}${esc(format_number(Math.abs(diff)))}` : "Even"}<small>${esc(pct_text)}</small></span>${rap_text ? `<span class="nte-analyze-trade-stat-sub">${esc(rap_text)}</span>` : ""}</div>
+        </div>
+      `;
+    }
+
     function render_result(panel, btn, response, local_items) {
       let result = response?.result || response?.data || {};
       let verdict = result?.verdict || {};
@@ -690,10 +654,11 @@
             <div class="nte-analyze-trade-verdict-icon">${icon}</div>
             ${render_verdict_message(message, action)}
           </div>
+          ${render_summary(trade)}
           ${render_reasons(reasons, tone)}
           <div class="nte-analyze-trade-sides">
-            ${render_side("Your offer", trade?.give || {}, local_items?.give || [], "is-give")}
-            ${render_side("Their offer", trade?.receive || {}, local_items?.receive || [], "is-receive")}
+            ${render_side("You give", trade?.give || {}, local_items?.give || [], "is-give")}
+            ${render_side("You get", trade?.receive || {}, local_items?.receive || [], "is-receive")}
           </div>
           ${render_credit()}
         </div>
@@ -751,15 +716,6 @@
       let current_token = ++request_token;
       btn.__nte_analyze_trade_key = state_key;
 
-      if (trade_offer_has_bundle_item("self") || trade_offer_has_bundle_item("partner")) {
-        render_error(
-          panel,
-          btn,
-          "Trade analysis can't handle faces yet.",
-        );
-        return;
-      }
-
       set_btn_loading(btn);
       render_loading(panel, btn);
 
@@ -767,14 +723,6 @@
         let row = document.querySelector(".trade-row.selected");
         let trade_data = await get_payload(row);
         if (current_token !== request_token) return;
-        if (trade_has_faces_or_bundles(trade_data.local_items)) {
-          render_error(
-            panel,
-            btn,
-            "Trade analysis can't handle faces yet.",
-          );
-          return;
-        }
         let payload = trade_data.payload;
         // While composing, an empty side just means nothing was added yet.
         // The older Angular page keeps this window in the DOM, hidden, on the list view.

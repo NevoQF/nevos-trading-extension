@@ -41,6 +41,22 @@ function fetch_with_timeout(url, init = {}, ms = 20000) {
   return fetch(url, { ...init, signal: AbortSignal.timeout(ms) });
 }
 
+// Some mobile browsers (Quetta, Orion and other Chromium forks) never show the toolbar popup.
+// On phones and tablets the toolbar button opens the settings page in a tab instead.
+// Firefox for Android and the Safari build show the popup fine, so they keep it.
+(() => {
+  let ua = navigator.userAgent || "";
+  if (!/android|iphone|ipad|ipod|mobile/i.test(ua) || /firefox\//i.test(ua)) return;
+  if (location.protocol === "safari-web-extension:") return;
+  if (!chrome.action?.setPopup || !chrome.action?.onClicked) return;
+  try {
+    Promise.resolve(chrome.action.setPopup({ popup: "" })).catch(() => {});
+    chrome.action.onClicked.addListener(() => {
+      Promise.resolve(chrome.runtime.openOptionsPage?.()).catch(() => {});
+    });
+  } catch {}
+})();
+
 // Re-creating an alarm on every worker wake pushes its next fire time back.
 async function nte_ensure_alarm(name, info) {
   try {
@@ -83,6 +99,7 @@ if (typeof importScripts === "function") {
     importScripts("inbound_trade_webhook_preview.js");
     importScripts("mass_send.js");
     importScripts("problem_report.js");
+    importScripts("routility_ads.js");
   }
 }
 
@@ -2637,20 +2654,21 @@ async function fetch_player_proofs(name) {
   );
 }
 
-// Trade-ad count tier per player (0/10/100/1000/10000) from RoliBadges.
+// Trade-ad count tier per player (0/10/100/1000/10000) from RoliBadges, plus inventory value.
 async function fetch_player_ad_tiers(ids) {
   let list = [...new Set((ids || []).map(String))]
     .filter((id) => /^\d+$/.test(id))
     .slice(0, 30);
-  if (!list.length) return {};
+  if (!list.length) return { players: {}, values: {} };
   let res = await fetch_with_timeout(`${player_ad_tiers_api_url}?ids=${list.join(",")}`, {
     headers: nte_api_headers(),
     cache: "no-store",
   });
-  if (!res.ok) return {};
+  if (!res.ok) return { players: {}, values: {} };
   let body = await parse_json_response_safe(res, "Player ad tiers");
-  if (!body?.ok || is_nte_api_decoy_response(body)) return {};
-  return body.players || {};
+  if (!body?.ok || is_nte_api_decoy_response(body)) return { players: {}, values: {} };
+  // values: Rolimons inventory value per player (same lookup as the tier).
+  return { players: body.players || {}, values: body.values || {} };
 }
 const item_proofs_cache_ttl_ms = 10 * 60 * 1000;
 const item_proofs_cache_max_entries = 256;
@@ -4624,6 +4642,11 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     let handled = mass_send_handle_message(message, respond);
     if (handled) return handled;
   }
+  if (
+    typeof routility_ads_handle_message === "function" &&
+    routility_ads_handle_message(message, respond)
+  )
+    return true;
   if (typeof problem_report_handle_message === "function") {
     let handled = problem_report_handle_message(message, respond);
     if (handled) return handled;
@@ -4971,8 +4994,8 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 
   if (message?.type === "getPlayerAdTiers") {
     fetch_player_ad_tiers(message.ids)
-      .then((players) => respond({ ok: true, players }))
-      .catch(() => respond({ ok: false, players: {} }));
+      .then(({ players, values }) => respond({ ok: true, players, values }))
+      .catch(() => respond({ ok: false, players: {}, values: {} }));
     return true;
   }
 
