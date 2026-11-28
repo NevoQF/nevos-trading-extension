@@ -253,15 +253,21 @@ function trade_ads_pick_random_requests(
     }))
     .filter((x) => Number.isFinite(x.id) && x.id > 0 && x.value > 0 && x.value <= high)
     .filter((x) => !x.projected)
-    .filter((x) => !offer_set.has(String(x.id)) && !exclude.has(String(x.id)))
-    .filter(
-      (x) =>
-        demand_min <= 0 ||
-        (Number.isFinite(x.demand) && x.demand >= demand_min),
-    );
-  if (!pool.length) return { requestItemIds: [], request_tags: [] };
+    .filter((x) => !offer_set.has(String(x.id)) && !exclude.has(String(x.id)));
+  // Rolimons only rates demand on valued items, so cheap offers have nothing at the minimum demand:
+  // use rated items when any fit, else items of similar value without a rating.
+  let rated = pool.filter(
+    (x) => demand_min <= 0 || (Number.isFinite(x.demand) && x.demand >= demand_min),
+  );
+  let pick = trade_ads_pick_request_draws(rated, low, high);
+  if (!pick && rated.length !== pool.length) pick = trade_ads_pick_request_draws(pool, low, high);
+  // "any" (as before) tells traders other offers are welcome; tags don't count toward the limit.
+  return pick ? { requestItemIds: pick, request_tags: ["any"] } : { requestItemIds: [], request_tags: [] };
+}
 
-  // Random draws of 1-3 items; keep the first that lands in the band, else the closest under it.
+// Random draws of 1-3 items under high; the first that reaches low wins, else the closest under it.
+function trade_ads_pick_request_draws(pool, low, high) {
+  if (!pool.length) return null;
   let best = null;
   for (let attempt = 0; attempt < 600; attempt++) {
     let count = 1 + trade_ads_random_int_below(3);
@@ -276,11 +282,10 @@ function trade_ads_pick_random_requests(
       total += p.value;
     }
     if (!picked.length) continue;
-    // "any" (as before) tells traders other offers are welcome; tags don't count toward the limit.
-    if (total >= low) return { requestItemIds: picked, request_tags: ["any"] };
+    if (total >= low) return picked;
     if (!best || total > best.total) best = { ids: picked, total };
   }
-  return { requestItemIds: best ? best.ids : [], request_tags: best ? ["any"] : [] };
+  return best ? best.ids : null;
 }
 
 function trade_ads_clamp_requests(offer_ids, request_ids, item_data) {
