@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated: Nov 20, 2026
+Last updated: Nov 28, 2026
 
 The extension is designed to run in the browser and keep ordinary settings and feature state in local browser extension storage.
 
@@ -10,11 +10,15 @@ The extension uses local browser extension storage for settings, feature prefere
 
 ## Optional 2FA autofill
 
-If you choose to save a 2FA secret, it is stored in your browser extension storage. When the password lock option is used, the secret is encrypted with a password-derived key before storage. The password itself is not stored.
+If you choose to save a 2FA secret, it is stored in your browser extension storage. When the password lock option is used, the secret is encrypted with a password-derived key before storage. The password itself is not stored. A settings backup you export includes the 2FA secret as it is stored (encrypted if you set a lock password), so keep that file private.
 
 ## Remote requests
 
 The extension contacts Roblox, Rolimons, Routility, and nevos-extension.com APIs over HTTPS to provide item values, trade analysis, item proof lookup, trade history features, update checks, and related extension functionality.
+
+## RoUtility trade ads
+
+If you turn on RoUtility trade ads, the extension posts the ad you build to routility.io using your own RoUtility sign-in in this browser, reads your RoUtility ads to respect its posting limits, and removes the previous ad it posted. The extension never signs in to RoUtility for you.
 
 ## Trade history and analysis
 

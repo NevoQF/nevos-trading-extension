@@ -4552,21 +4552,6 @@ body.is-tradeads-tab .popup {
   border: 1px solid var(--border);
 }
 
-.ta-toggle-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  cursor: pointer;
-  user-select: none;
-}
-
-.ta-toggle-pill input {
-  accent-color: var(--accent);
-}
-
 .ta-field {
   display: flex;
   flex-direction: column;
@@ -5240,53 +5225,6 @@ body.is-tradeads-tab .popup {
 .ta-interval-bar-input::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
-}
-
-.ta-interval-caption {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-muted);
-  margin-top: 8px;
-  line-height: 1.35;
-}
-
-.ta-caption-sep {
-  display: none;
-}
-
-.ta-caption-post-btn {
-  flex-shrink: 0;
-  padding: 4px 10px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--bg-toggle);
-  font-family: inherit;
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--text-primary);
-  cursor: pointer;
-  transition:
-    background 0.15s ease,
-    border-color 0.15s ease;
-  line-height: 1;
-}
-
-.ta-caption-post-btn:hover {
-  background: var(--bg-card-hover);
-  border-color: var(--border-hover);
-}
-
-.ta-caption-post-btn:active {
-  transform: scale(0.96);
-}
-
-.ta-caption-post-btn:disabled {
-  opacity: 0.5;
-  cursor: default;
-  transform: none;
 }
 
 .ta-caption-duration {
@@ -10633,4 +10571,324 @@ body.theme-retro .ta-category-pick.is-active {
   color: #c41e15;
   background: #fff;
   box-shadow: inset 0 2px 0 #c41e15;
+}
+
+/* Ads + Mass Send layout pass: one job per card, presets un-nested, compact schedule. */
+.ta-card.ta-presets-card {
+  margin: 0 0 12px;
+  padding: 14px;
+  background: var(--bg-card);
+}
+
+.ta-card.ta-presets-card.is-live {
+  border-color: rgba(46, 204, 113, 0.4);
+  box-shadow: none;
+}
+
+.ta-presets-card .ta-presets-title {
+  font-size: 14px;
+  letter-spacing: -0.2px;
+}
+
+.ta-presets-card .ta-presets-sub {
+  margin-top: 4px;
+  font-size: 11px;
+}
+
+.ta-presets-card .ta-presets-head {
+  margin-bottom: 12px;
+}
+
+.ta-options-card .ta-card-title {
+  margin-bottom: 6px;
+}
+
+.ta-option-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.ta-option-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.ta-option-row + .ta-option-row {
+  border-top: 1px solid var(--border);
+}
+
+/* Same switch as the rest of the settings window: violet track, white thumb. */
+body:not(.theme-retro) .ta-option-row .ta-switch {
+  width: 34px;
+  height: 20px;
+  border: 0;
+  transition: background var(--transition);
+}
+
+body:not(.theme-retro) .ta-option-row .ta-switch:has(input:checked) {
+  background: var(--bg-toggle-on);
+}
+
+body:not(.theme-retro) .ta-option-row .ta-switch-knob {
+  width: 14px;
+  height: 14px;
+  background: #c6c9d8;
+}
+
+body:not(.theme-retro) .ta-option-row .ta-switch input:checked + .ta-switch-knob {
+  transform: translateX(14px);
+  background: #fff;
+  box-shadow: none;
+}
+
+.ta-option-fields {
+  margin: 10px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.ta-option-fields .ta-field input,
+.ta-option-fields .ta-field select {
+  height: 34px;
+}
+
+.ta-card.ta-schedule-card {
+  margin: 0 0 12px;
+  padding: 14px;
+}
+
+.ta-card.ta-schedule-card.is-live {
+  box-shadow: none;
+}
+
+.ta-schedule-top {
+  align-items: center;
+  margin-bottom: 0;
+}
+
+.ta-schedule-status-label {
+  font-size: 14px;
+  letter-spacing: -0.2px;
+  margin-bottom: 2px;
+}
+
+.ta-schedule-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.ta-schedule-meta .ta-schedule-next {
+  margin: 0;
+  min-height: 0;
+  font-size: 11px;
+}
+
+.ta-schedule-meta .ta-schedule-next:empty {
+  display: none;
+}
+
+.ta-stepper-block {
+  padding-top: 12px;
+  margin-top: 12px;
+}
+
+.ta-stepper-label-row .ta-caption-duration {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.ta-interval-row {
+  display: flex;
+  gap: 8px;
+}
+
+.ta-interval-row .ta-interval-bar {
+  flex: 1;
+  min-height: 36px;
+  border-radius: 9px;
+}
+
+.ta-interval-row .ta-interval-bar-btn {
+  width: 38px;
+  font-size: 17px;
+}
+
+.ta-interval-row .ta-interval-bar-input {
+  font-size: 15px;
+}
+
+.ta-btn.ta-post-now-btn {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 9px;
+}
+
+.ta-post-now-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.ta-schedule-card .ta-status-line:empty {
+  display: none;
+}
+
+.ta-final-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+.ta-btn.ta-disconnect-btn {
+  width: auto;
+  padding: 6px 12px;
+  border: 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.ta-disconnect-btn:hover {
+  color: var(--text-primary);
+  background: var(--bg-card-hover);
+}
+
+.ms-run-card .ms-config {
+  margin: 0 0 12px;
+}
+
+.ms-run-card .ms-actions {
+  margin: 0;
+}
+
+.ms-run-card .ms-action-run {
+  width: 100%;
+  min-height: 38px;
+  font-size: 13px;
+}
+
+.ms-run-card #ms-progress-line {
+  margin-top: 8px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.ms-run-card #ms-progress-line.ta-err {
+  color: #f87171;
+}
+
+/* Trade Ad Posting: Rolimons | RoUtility switch. */
+.ta-site-bar {
+  display: inline-flex;
+  gap: 2px;
+  margin: 0 0 12px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+}
+
+.ta-site-pick {
+  min-height: 28px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ta-site-pick:hover {
+  color: var(--text-primary);
+}
+
+.ta-site-pick.is-active {
+  color: var(--text-primary);
+  background: var(--bg-raised);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 2px 8px -2px rgba(0, 0, 0, 0.6);
+}
+
+.ta-site-pick:focus-visible {
+  outline: 2px solid var(--bg-toggle-on);
+  outline-offset: 1px;
+}
+
+/* RoUtility composer: copy button, footer, sign-in card. */
+.ta-copy-roli {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  min-height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border-hover);
+  border-radius: 7px;
+  background: var(--bg-raised);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ta-copy-roli:hover {
+  border-color: var(--bg-toggle-on);
+}
+
+.ta-routility-who {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.ta-final-actions:has(.ta-routility-who) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.ta-routility-signin-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ta-routility-signin-card .ta-card-sub {
+  margin-bottom: 4px;
+}
+
+.ta-routility-signin-card .ta-btn {
+  justify-content: center;
+}
+
+body.theme-retro .ta-site-bar {
+  border-radius: 2px;
+}
+
+body.theme-retro .ta-site-pick.is-active {
+  color: #c41e15;
+  background: #fff;
+  box-shadow: inset 0 2px 0 #c41e15;
+}
+
+/* Rows the RoUtility composer hides (Rolimons-only options). */
+.ta-option-row[hidden],
+.ta-preset-rotate-wrap[hidden] {
+  display: none;
 }

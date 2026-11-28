@@ -6,6 +6,8 @@
   const TIER_LABELS = { 0: "<10 ads", 10: "10+ ads", 100: "100+ ads", 1000: "1k+ ads", 10000: "10k+ ads" };
   // ad tiers: active -> backing-off (3 s, 6 s, 12 s, then every 3 min) -> active; a success resets
   let tiers = {};
+  // Rolimons inventory value per player, from the same lookup.
+  let player_values = {};
   let pending = new Set();
   let paint_timer = 0;
   let tier_failures = 0;
@@ -57,6 +59,7 @@
     style.textContent = `
 .nte-ad-tier{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;line-height:16px;vertical-align:middle;color:rgba(255,255,255,.75);background:rgba(255,255,255,.08)}
 .nte-ad-tier.is-heavy{color:#e8c36a;background:rgba(232,195,106,.14)}
+.nte-ad-value{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;line-height:16px;vertical-align:middle;color:#7cc4ff;background:rgba(124,196,255,.12);font-variant-numeric:tabular-nums}
 .nte-sp-btn{position:absolute;top:4px;left:4px;z-index:3;width:22px;height:22px;padding:0;border:0;border-radius:6px;background:rgba(20,22,26,.82);color:#e8c36a;font-weight:700;font-size:12px;line-height:22px;cursor:pointer;opacity:0;transition:opacity .15s}
 .position-relative:hover>.nte-sp-btn,.nte-sp-btn:focus-visible{opacity:1}
 @media (hover:none){.nte-sp-btn{opacity:1}}
@@ -96,6 +99,7 @@
       let badge = card.querySelector(".nte-ad-tier");
       if (tier === undefined || tier === null) {
         badge?.remove();
+        card.querySelector(".nte-ad-value")?.remove();
         continue;
       }
       if (!badge) {
@@ -108,7 +112,33 @@
       let title = "Trade ads this player has created (from RoliBadges)";
       if (badge.title !== title) badge.title = title;
       badge.classList.toggle("is-heavy", tier >= 1000);
+      paint_value(card, player.id, badge);
     }
+  }
+
+  function format_short(n) {
+    if (n >= 1e9) return `${(n / 1e9).toFixed(n >= 1e10 ? 0 : 1)}B`;
+    if (n >= 1e6) return `${(n / 1e6).toFixed(n >= 1e8 ? 0 : 1)}M`;
+    if (n >= 1e3) return `${Math.round(n / 1e3)}K`;
+    return String(n);
+  }
+
+  function paint_value(card, id, after) {
+    let value = player_values[id];
+    let pill = card.querySelector(".nte-ad-value");
+    if (!(value >= 0)) {
+      pill?.remove();
+      return;
+    }
+    if (!pill) {
+      pill = document.createElement("span");
+      pill.className = "nte-ad-value";
+      after.after(pill);
+    }
+    let label = `${format_short(value)} value`;
+    if (pill.textContent !== label) pill.textContent = label;
+    let title = `Inventory value on Rolimons: ${value.toLocaleString()}`;
+    if (pill.title !== title) pill.title = title;
   }
 
   async function load_missing() {
@@ -147,6 +177,7 @@
     }
     for (let id of ids) {
       pending.delete(id);
+      if (res?.values?.[id] != null && Number.isFinite(Number(res.values[id]))) player_values[id] = Number(res.values[id]);
       if (id in players) tiers[id] = players[id];
       else if (usable) {
         // Skipped by the server: hide it and don't re-ask every second.

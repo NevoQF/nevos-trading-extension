@@ -11,6 +11,8 @@ const trade_ads_auto_retry_after_key = "trade_ads_auto_retry_after";
 const trade_ads_retry_backoff_minutes = [2, 4, 8, 15];
 // Timestamp (0 = idle); a hung fetch must not block posting forever.
 let trade_ads_post_in_flight = 0;
+// Asset ids of the ad just built (before Rolimons' face-id mapping); RoUtility posts these.
+let trade_ads_last_asset_ids = null;
 // Inventory pages can retry 429s for minutes before the 60s createad.
 const trade_ads_post_stale_ms = 15 * 60 * 1000;
 function trade_ads_post_is_busy() {
@@ -216,80 +218,69 @@ function trade_ads_shuffle(arr) {
   return arr;
 }
 
+// Rolimons rejects an ad whose requested items are worth more than 5x the offered items (error 7111),
+// counting each item at its value, or RAP when unvalued. Random requests aim well inside that.
+const trade_ads_request_limit_ratio = 5;
+const trade_ads_request_safe_ratio = 4.5;
+const trade_ads_random_request_band = [0.85, 1.35];
+
+// Picks 1-3 random wanted items worth about 0.85x-1.35x the offer (never projected items).
+// offer_value is what Rolimons will count for the posted offer.
 function trade_ads_pick_random_requests(
   offer_ids,
   item_data,
   demand_min,
   exclude_extra,
+  offer_value,
 ) {
   let items = item_data?.items || {};
   let offer_set = new Set((offer_ids || []).map((x) => String(x)));
   let exclude = new Set((exclude_extra || []).map((x) => String(x)));
-  let get_val = (id) => trade_ads_effective_value(items[String(id)]);
-
-  let offer_sum = (offer_ids || []).reduce((s, id) => s + get_val(id), 0);
-  let cap = Math.max(0, Math.floor(offer_sum * 1.8));
+  let worth = Math.max(0, Number(offer_value) || 0);
+  if (!(worth > 0)) return { requestItemIds: [], request_tags: [] };
+  let low = worth * trade_ads_random_request_band[0];
+  let high = Math.min(
+    worth * trade_ads_random_request_band[1],
+    worth * trade_ads_request_safe_ratio,
+  );
 
   let pool = Object.entries(items)
     .map(([id, row]) => ({
       id: Number(id),
       value: trade_ads_effective_value(row),
       demand: Array.isArray(row) ? Number(row[5]) : -1,
+      projected: Array.isArray(row) && Number(row[7]) === 1,
     }))
-    .filter((x) => Number.isFinite(x.id) && x.id > 0 && x.value > 0)
+    .filter((x) => Number.isFinite(x.id) && x.id > 0 && x.value > 0 && x.value <= high)
+    .filter((x) => !x.projected)
     .filter((x) => !offer_set.has(String(x.id)) && !exclude.has(String(x.id)))
     .filter(
       (x) =>
         demand_min <= 0 ||
         (Number.isFinite(x.demand) && x.demand >= demand_min),
     );
+  if (!pool.length) return { requestItemIds: [], request_tags: [] };
 
-  if (!pool.length) {
-    return { requestItemIds: [], request_tags: [] };
-  }
-
-  trade_ads_shuffle(pool);
-
-  let picked = [];
-  let picked_set = new Set();
-  let total = 0;
-  let max_attempts = Math.min(8000, Math.max(400, pool.length * 16));
-  for (
-    let attempts = 0;
-    picked.length < 4 && attempts < max_attempts;
-    attempts++
-  ) {
-    let p = pool[trade_ads_random_int_below(pool.length)];
-    if (picked_set.has(p.id)) continue;
-    if (total + p.value > cap) continue;
-    picked.push(p.id);
-    picked_set.add(p.id);
-    total += p.value;
-  }
-
-  if (!picked.length && pool.length) {
-    let by_val = pool.slice().sort((a, b) => a.value - b.value);
-    let min_v = by_val[0].value;
-    let ties = by_val.filter((p) => p.value === min_v);
-    trade_ads_shuffle(ties);
-    picked = [ties[0].id];
-    picked_set = new Set(picked);
-    total = ties[0].value;
-  }
-
-  let rest = pool.filter((p) => !picked_set.has(p.id));
-  trade_ads_shuffle(rest);
-  for (let p of rest) {
-    if (picked.length >= 4) break;
-    if (total + p.value <= cap) {
+  // Random draws of 1-3 items; keep the first that lands in the band, else the closest under it.
+  let best = null;
+  for (let attempt = 0; attempt < 600; attempt++) {
+    let count = 1 + trade_ads_random_int_below(3);
+    let picked = [];
+    let used = new Set();
+    let total = 0;
+    for (let i = 0; i < count * 4 && picked.length < count; i++) {
+      let p = pool[trade_ads_random_int_below(pool.length)];
+      if (used.has(p.id) || total + p.value > high) continue;
+      used.add(p.id);
       picked.push(p.id);
-      picked_set.add(p.id);
       total += p.value;
     }
+    if (!picked.length) continue;
+    // "any" (as before) tells traders other offers are welcome; tags don't count toward the limit.
+    if (total >= low) return { requestItemIds: picked, request_tags: ["any"] };
+    if (!best || total > best.total) best = { ids: picked, total };
   }
-
-  let request_tags = picked.length > 0 && picked.length < 4 ? ["any"] : [];
-  return { requestItemIds: picked.slice(0, 4), request_tags: request_tags };
+  return { requestItemIds: best ? best.ids : [], request_tags: best ? ["any"] : [] };
 }
 
 function trade_ads_clamp_requests(offer_ids, request_ids, item_data) {
@@ -1300,33 +1291,45 @@ async function trade_ads_build_post_body(
     }
   }
 
+  let post_offer_ids = await trade_ads_resolve_legacy_trade_ad_ids(
+    offer_ids,
+    item_data,
+    { allow_duplicates: true },
+  );
+  // Rolimons prices the ids actually posted (dynamic heads go out as classic face ids).
+  let face_map = await trade_ads_face_bundle_map();
+  let side_value = (ids) => trade_ads_sum_side_roli_value(ids, item_data, face_map);
+  let offer_value = side_value(post_offer_ids);
+
   let request_item_ids;
   let request_tags;
+  let post_request_ids;
   if (config.request_random) {
+    if (!(offer_value > 0))
+      throw new Error(
+        "Rolimons has no value for the items in this offer, so random requests can't be priced. Pick valued items or turn random offers off.",
+      );
     let exclude = [];
     let prev = await get_local_value(trade_ads_last_random_request_ids_key);
     if (Array.isArray(prev) && prev.length) {
       exclude = prev.map(Number).filter((n) => Number.isFinite(n) && n > 0);
     }
-    let roll = trade_ads_pick_random_requests(
-      offer_ids,
-      item_data,
-      Number(config.request_demand_min) || 0,
-      exclude,
-    );
-    if (
-      (!roll.requestItemIds || !roll.requestItemIds.length) &&
-      exclude.length
-    ) {
-      roll = trade_ads_pick_random_requests(
-        offer_ids,
-        item_data,
-        Number(config.request_demand_min) || 0,
-        [],
-      );
+    let demand_min = Number(config.request_demand_min) || 0;
+    // Re-roll until the posted request fits Rolimons' limit; a repeat of last time's picks is fine as a last resort.
+    for (let tries = 0; tries < 5; tries++) {
+      let roll = trade_ads_pick_random_requests(offer_ids, item_data, demand_min, tries < 3 ? exclude : [], offer_value);
+      if (!roll.requestItemIds.length) continue;
+      let ids = await trade_ads_resolve_legacy_trade_ad_ids(roll.requestItemIds, item_data, { allow_duplicates: false });
+      if (!ids.length || side_value(ids) > offer_value * trade_ads_request_safe_ratio) continue;
+      request_item_ids = roll.requestItemIds;
+      request_tags = roll.request_tags;
+      post_request_ids = ids;
+      break;
     }
-    request_item_ids = roll.requestItemIds;
-    request_tags = roll.request_tags;
+    if (!post_request_ids)
+      throw new Error(
+        "Couldn't find random requests that Rolimons allows for this offer. Lower the minimum demand, or offer more value.",
+      );
   } else {
     let manual = (config.request_slots || [])
       .map((x) => (x != null ? x : null))
@@ -1357,17 +1360,20 @@ async function trade_ads_build_post_body(
     request_tags = manual_tags;
   }
 
-  let post_offer_ids = await trade_ads_resolve_legacy_trade_ad_ids(
-    offer_ids,
-    item_data,
-    { allow_duplicates: true },
-  );
-  let post_request_ids = await trade_ads_resolve_legacy_trade_ad_ids(
-    request_item_ids || [],
-    item_data,
-    { allow_duplicates: !config.request_random },
-  );
+  if (!post_request_ids) {
+    post_request_ids = await trade_ads_resolve_legacy_trade_ad_ids(
+      request_item_ids || [],
+      item_data,
+      { allow_duplicates: true },
+    );
+    // Manual requests: say what Rolimons will say, before posting (Rolimons' rule only).
+    if (config.site !== "routility" && offer_value > 0 && side_value(post_request_ids) > offer_value * trade_ads_request_limit_ratio)
+      throw new Error(
+        "Rolimons only allows requests worth up to 5x what you offer. Remove a requested item or offer more.",
+      );
+  }
 
+  trade_ads_last_asset_ids = { offer: offer_ids.slice(), request: (request_item_ids || []).slice() };
   let body = {
     player_id: Number(config.runtime_user_id),
     offer_item_ids: post_offer_ids,
@@ -1531,9 +1537,10 @@ async function trade_ads_post_now_inner(options) {
   }
   let data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(
-      data?.error || data?.message || `Post failed (${response.status})`,
-    );
+    let reason = String(data?.error || data?.message || "");
+    if (Number(data?.code) === 7111 || /exceeds limit based on offered value/i.test(reason))
+      reason = "Rolimons only allows requests worth up to 5x what you offer. Remove a requested item or offer more.";
+    throw new Error(reason || `Post failed (${response.status})`);
   }
   if (
     config.request_random &&

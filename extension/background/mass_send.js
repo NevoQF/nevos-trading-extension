@@ -821,7 +821,11 @@ async function ms_fetch_owners(asset_ids) {
     body: JSON.stringify({ asset_ids: asset_ids.map(String) }),
     cache: "no-store",
     credentials: "omit",
-  }, 180000); // server scrapes through proxies and retries
+  }, 180000).catch((err) => {
+    // Unreachable (no status at all): same advice as a 502. A timeout keeps its own message.
+    if (/abort|timed? ?out/i.test(String(err?.message || err))) throw err;
+    throw new Error("Our server seems to be down. Let Nevo know in the Discord server and try again later.");
+  }); // server scrapes through proxies and retries
   let payload = await res.json().catch(() => null);
   if (
     !res.ok ||
@@ -831,7 +835,10 @@ async function ms_fetch_owners(asset_ids) {
       is_nte_api_decoy_response(payload))
   ) {
     throw new Error(
-      payload?.error || `Owners API returned ${res.status || 0}.`,
+      payload?.error ||
+        ([502, 503, 504, 520, 521, 522, 523, 524].includes(res.status)
+          ? `Our server seems to be down (error ${res.status}). Let Nevo know in the Discord server and try again later.`
+          : `Owners API returned ${res.status || 0}.`),
     );
   }
   return payload.owners;
@@ -1487,9 +1494,12 @@ function ms_ensure_2fa_click_handler() {
       try {
         chrome.storage.local.set({ [ms_2fa_focus_key]: true });
       } catch {}
-      try {
-        chrome.action?.openPopup?.();
-      } catch {}
+      // Phones and tablets open the settings as a tab (no toolbar popup there).
+      Promise.resolve(chrome.action?.getPopup?.({}))
+        .then((popup) =>
+          popup === "" ? chrome.runtime.openOptionsPage?.() : chrome.action?.openPopup?.(),
+        )
+        .catch(() => {});
     });
   } catch {}
 }
@@ -1657,6 +1667,30 @@ async function ms_get_2fa_code(avoid_code = null, run_id) {
     if (!manual) return null;
   }
   return { code: manual, source: "manual", secret: null };
+}
+
+// Mass send answers Roblox's trade 2FA with authenticator codes only. Security keys and passkeys
+// (also what Roblox's stronger account protection asks for) can't be answered from the extension.
+// Returns a message to stop with, or "" when the check passes or can't be read.
+async function ms_unsupported_2fa_reason(user_id) {
+  try {
+    let res = await fetch_with_timeout(
+      `https://twostepverification.roblox.com/v1/users/${user_id}/configuration`,
+      { credentials: "include" },
+    );
+    if (!res.ok) return "";
+    let config = await res.json();
+    let enabled = new Set(
+      (Array.isArray(config?.methods) ? config.methods : [])
+        .filter((m) => m?.enabled)
+        .map((m) => String(m.mediaType || "").toLowerCase()),
+    );
+    if (enabled.has("securitykey") || enabled.has("passkey"))
+      return "Mass send doesn't work with security keys or passkeys turned on for 2-step verification: Roblox blocks those trades and emails you. Turn security keys off and use an authenticator app, or send trades by hand.";
+    if (enabled.size && !enabled.has("authenticator"))
+      return "Mass send needs an authenticator app for 2-step verification. Email or SMS codes can't be filled in automatically.";
+  } catch {}
+  return "";
 }
 
 function ms_extract_challenge_info(resp) {
@@ -2143,6 +2177,9 @@ async function ms_run(config) {
     }
     let self_id = Number(me?.id) || 0;
     if (!(self_id > 0)) throw new Error("Sign in to Roblox first.");
+    // Stop before any send when Roblox will ask for a 2FA method the extension can't answer.
+    let unsupported_2fa = await ms_unsupported_2fa_reason(self_id);
+    if (unsupported_2fa) throw new Error(unsupported_2fa);
 
     ms_state.phase = "resolving_offer";
     ms_state.status = "Resolving your offer items…";

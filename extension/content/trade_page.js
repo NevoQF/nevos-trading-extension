@@ -20413,46 +20413,55 @@
       .nte-analyze-trade-btn.nte-analyze-trade-btn--active{box-shadow:0 0 0 1px rgba(45,212,191,.42) inset}
       .nte-history-btn-spinner{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:999px;animation:nteHistorySpin .72s linear infinite;flex:0 0 auto}
       @keyframes nteHistorySpin{to{transform:rotate(360deg)}}
-      .nte-history-panel{margin-top:12px;border-radius:14px;padding:14px 16px 16px;background:linear-gradient(160deg,rgba(15,23,42,.92),rgba(17,24,39,.96));border:1px solid rgba(148,163,184,.18);box-shadow:0 16px 42px rgba(2,6,23,.32);color:#e5eefc;overflow:hidden}
-      .light-theme .nte-history-panel{background:linear-gradient(180deg,rgba(255,255,255,.98),rgba(248,250,252,.98));border-color:rgba(15,23,42,.1);box-shadow:0 16px 34px rgba(15,23,42,.08);color:#122033}
+      .nte-history-panel{position:relative;margin-top:12px;border-radius:14px;padding:16px;background:#131722;border:1px solid rgba(148,163,184,.16);box-shadow:0 18px 40px rgba(2,6,23,.35);color:#e6ebf5;overflow:hidden;font-variant-numeric:tabular-nums}
+      .light-theme .nte-history-panel{background:#fff;border-color:rgba(15,23,42,.1);box-shadow:0 14px 32px rgba(15,23,42,.08);color:#16202e}
       .nte-history-panel.nte-history-panel--error{background:linear-gradient(160deg,rgba(69,10,10,.92),rgba(31,17,17,.96));border-color:rgba(248,113,113,.28);color:#fecaca}
       .light-theme .nte-history-panel.nte-history-panel--error{background:linear-gradient(180deg,rgba(254,242,242,.98),rgba(255,255,255,.98));border-color:rgba(239,68,68,.22);color:#991b1b}
-      .nte-history-head{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:10px;margin-bottom:12px;padding-right:76px}
-      .nte-history-head-actions{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:8px;flex:0 0 auto;width:min(100%,228px);min-width:0}
-      .nte-history-title{font-size:15px;font-weight:800;letter-spacing:.01em}
-      .nte-history-sub{margin-top:4px;font-size:12px;line-height:1.45;opacity:.78}
-      .nte-history-switches{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:8px;flex:0 0 auto;width:min(100%,228px);padding:8px;border-radius:16px;background:rgba(15,23,42,.26);border:1px solid rgba(148,163,184,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
-      .light-theme .nte-history-switches{background:rgba(241,245,249,.92);border-color:rgba(148,163,184,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.7)}
-      .nte-history-switch-group{display:flex;width:100%}
-      .nte-history-mode-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:4px;padding:3px;width:100%;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid rgba(148,163,184,.12)}
-      .light-theme .nte-history-mode-switch{background:rgba(255,255,255,.92);border-color:rgba(148,163,184,.16)}
-      .nte-history-mode-btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:31px;border:0;background:transparent;color:inherit;font:inherit;font-size:11px;font-weight:800;line-height:1.1;padding:7px 10px;border-radius:10px;cursor:pointer;opacity:.76;text-align:center;transition:background-color .18s ease,color .18s ease,opacity .18s ease}
+      .nte-history-head{display:flex;flex-direction:column;align-items:stretch;gap:12px;margin-bottom:12px;padding-right:40px}
+      .nte-history-head-actions{display:flex;min-width:0}
+      .nte-history-title{font-size:15px;font-weight:800;letter-spacing:-.01em;line-height:1.3}
+      .nte-history-sub{margin-top:3px;font-size:12px;line-height:1.45;opacity:.7}
+      .nte-history-switches{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+      .nte-history-switch-group{display:flex}
+      .nte-history-mode-switch{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:rgba(148,163,184,.1);border:1px solid rgba(148,163,184,.12)}
+      .light-theme .nte-history-mode-switch{background:rgba(15,23,42,.05);border-color:rgba(15,23,42,.06)}
+      .nte-history-mode-btn{display:inline-flex;align-items:center;justify-content:center;min-height:28px;border:0;background:transparent;color:inherit;font:inherit;font-size:12px;font-weight:700;line-height:1;padding:0 12px;border-radius:8px;cursor:pointer;opacity:.62;white-space:nowrap;transition:background-color .15s ease,opacity .15s ease,box-shadow .15s ease}
       .nte-history-mode-btn:hover{opacity:1}
-      .nte-history-mode-btn.is-active{opacity:1;background:rgba(96,165,250,.2);color:#dbeafe}
-      .light-theme .nte-history-mode-btn.is-active{color:#1d4ed8}
-      .nte-history-close{position:absolute;top:14px;right:16px;display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:7px 12px;border-radius:999px;border:1px solid rgba(148,163,184,.18);background:rgba(148,163,184,.08);color:inherit;opacity:.84;cursor:pointer;font:inherit;font-size:11px;font-weight:800;line-height:1;text-decoration:none;transition:background-color .18s ease,border-color .18s ease,opacity .18s ease;z-index:1}
-      .nte-history-close:hover{opacity:1;background:rgba(148,163,184,.14);border-color:rgba(148,163,184,.28)}
-      .nte-history-grid,.nte-history-loading-grid{display:grid;gap:12px}
+      .nte-history-mode-btn.is-active{opacity:1;background:#2a3142;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+      .light-theme .nte-history-mode-btn.is-active{background:#fff;color:inherit;box-shadow:0 1px 2px rgba(15,23,42,.12)}
+      .nte-history-close{position:absolute;top:12px;right:12px;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border-radius:8px;border:0;background:transparent;color:inherit;opacity:.6;cursor:pointer;transition:background-color .15s ease,opacity .15s ease;z-index:1}
+      .nte-history-close:hover{opacity:1;background:rgba(148,163,184,.14)}
+      .nte-history-grid,.nte-history-loading-grid{display:grid;gap:0;border-radius:12px;border:1px solid rgba(148,163,184,.14);overflow:hidden}
       .nte-history-foot{margin-top:14px;display:flex;align-items:center;justify-content:center}
       .nte-history-more-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:8px 14px;border-radius:999px;border:1px solid rgba(148,163,184,.2);background:rgba(148,163,184,.1);color:inherit;font:inherit;font-size:12px;font-weight:800;cursor:pointer;transition:background-color .18s ease,border-color .18s ease,opacity .18s ease}
       .nte-history-more-btn:hover{background:rgba(148,163,184,.16);border-color:rgba(148,163,184,.28)}
       .nte-history-more-btn[disabled]{opacity:.62;cursor:wait}
-      .nte-history-item{border-radius:12px;padding:12px;background:rgba(255,255,255,.045);border:1px solid rgba(148,163,184,.14)}
-      .light-theme .nte-history-item{background:rgba(241,245,249,.92);border-color:rgba(148,163,184,.18)}
-      .nte-history-item-top{display:flex;align-items:flex-start;gap:12px}
-      .nte-history-thumb{width:44px;height:44px;border-radius:10px;object-fit:cover;flex:0 0 auto;background:rgba(15,23,42,.5)}
-      .light-theme .nte-history-thumb{background:rgba(226,232,240,.9)}
+      .nte-history-item{padding:12px;background:transparent;border:0}
+      .nte-history-item+.nte-history-item{border-top:1px solid rgba(148,163,184,.12)}
+      .nte-history-item.is-open{background:rgba(148,163,184,.05)}
+      .light-theme .nte-history-item+.nte-history-item{border-top-color:rgba(15,23,42,.08)}
+      .light-theme .nte-history-item.is-open{background:rgba(15,23,42,.025)}
+      .nte-history-item-top{display:flex;align-items:center;gap:12px}
+      .nte-history-thumb{width:40px;height:40px;border-radius:10px;object-fit:cover;flex:0 0 auto;background:rgba(148,163,184,.12);outline:1px solid rgba(255,255,255,.1);outline-offset:-1px}
+      .light-theme .nte-history-thumb{background:rgba(226,232,240,.9);outline-color:rgba(0,0,0,.1)}
       .nte-history-thumb--empty{display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:rgba(148,163,184,.85)}
       .nte-history-item-copy{min-width:0;flex:1}
-      .nte-history-item-name-row{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap}
-      .nte-history-item-name{font-size:13px;font-weight:800;line-height:1.35;word-break:break-word}
-      .nte-history-proof-btn{display:inline-flex;align-items:center;justify-content:center;padding:4px 8px;border-radius:999px;border:1px solid rgba(96,165,250,.26);background:rgba(96,165,250,.12);color:#dbeafe;font:inherit;font-size:10px;font-weight:800;line-height:1.2;cursor:pointer;transition:background-color .18s ease,border-color .18s ease,opacity .18s ease;flex:0 0 auto}
-      .light-theme .nte-history-proof-btn{color:#1d4ed8}
-      .nte-history-proof-btn:hover{background:rgba(96,165,250,.18);border-color:rgba(96,165,250,.36)}
-      .nte-history-proof-btn.is-open{background:rgba(34,197,94,.14);border-color:rgba(34,197,94,.3);color:#bbf7d0}
-      .light-theme .nte-history-proof-btn.is-open{color:#166534}
+      .nte-history-item-name-row{display:flex;align-items:center;gap:6px;min-width:0}
+      .nte-history-item-name{font-size:13px;font-weight:800;line-height:1.3;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .nte-history-proof-btn{display:inline-flex;align-items:center;justify-content:center;min-height:28px;padding:0 10px;border-radius:8px;border:1px solid rgba(148,163,184,.2);background:transparent;color:inherit;font:inherit;font-size:11px;font-weight:700;line-height:1;cursor:pointer;transition:background-color .15s ease,border-color .15s ease;flex:0 0 auto;white-space:nowrap}
+      .light-theme .nte-history-proof-btn{border-color:rgba(15,23,42,.14)}
+      .nte-history-proof-btn:hover{background:rgba(148,163,184,.12)}
+      .nte-history-proof-btn.is-open{background:rgba(96,165,250,.14);border-color:rgba(96,165,250,.35);color:#bfdbfe}
+      .light-theme .nte-history-proof-btn.is-open{color:#1d4ed8}
       .nte-history-proof-btn[disabled]{opacity:.72;cursor:wait}
-      .nte-history-item-meta{margin-top:6px;display:flex;flex-wrap:wrap;gap:6px}
+      .nte-history-item-meta{margin-top:3px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 7px;font-size:12px;line-height:1.35;opacity:.75}
+      .nte-history-count{font-weight:700}
+      .nte-history-item:not(.is-empty) .nte-history-count{color:#93c5fd;opacity:1}
+      .light-theme .nte-history-item:not(.is-empty) .nte-history-count{color:#1d4ed8}
+      .nte-history-dot{width:3px;height:3px;border-radius:50%;background:currentColor;opacity:.6}
+      .nte-history-item-ext{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:20px;height:20px;border-radius:6px;color:inherit;opacity:.5;transition:opacity .15s ease,background-color .15s ease}
+      .nte-history-item-ext:hover{opacity:1;background:rgba(148,163,184,.14)}
+      .nte-history-item-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto}
       .nte-history-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(148,163,184,.14);border:1px solid rgba(148,163,184,.18);color:inherit}
       .nte-history-pill.is-good{background:rgba(34,197,94,.16);border-color:rgba(34,197,94,.26);color:#86efac}
       .light-theme .nte-history-pill.is-good{color:#166534}
@@ -20463,80 +20472,83 @@
       .nte-history-pill.is-down{background:var(--nte-history-profit-down-bg, rgba(248,113,113,.16));border-color:var(--nte-history-profit-down-border, rgba(248,113,113,.28));color:var(--nte-history-profit-down-color, #fecaca)}
       .light-theme .nte-history-pill.is-down{color:var(--nte-history-profit-down-light, #b91c1c)}
       .nte-history-pill.is-muted{opacity:.82}
-      .nte-history-item-held{margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;line-height:1.4;color:#cbd5e1}
-      .nte-history-item-held:before{content:"";width:7px;height:7px;border-radius:999px;background:#60a5fa;box-shadow:0 0 0 3px rgba(96,165,250,.16);flex:0 0 auto}
+      .nte-history-item-held{margin-top:5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;line-height:1.4;opacity:.8}
+      .nte-history-item-held:before{content:"";width:6px;height:6px;border-radius:999px;background:#60a5fa;flex:0 0 auto}
       .light-theme .nte-history-item-held{color:#475569}
       .nte-history-item-held-copy{font-weight:700}
       .nte-history-item-held-age{display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;background:rgba(96,165,250,.14);border:1px solid rgba(96,165,250,.22);color:#bfdbfe;font-size:10px;font-weight:800;line-height:1}
       .light-theme .nte-history-item-held-age{color:#1d4ed8}
-      .nte-history-item-link{margin-top:8px;font-size:11px;opacity:.78}
-      .nte-history-item-link a,.nte-history-link{color:inherit;text-decoration:underline;text-decoration-style:dotted}
-      .nte-history-item-toggle{margin-top:10px;display:inline-flex;align-items:center;gap:6px;padding:0;border:0;background:transparent;color:inherit;font:inherit;font-size:11px;font-weight:800;cursor:pointer;opacity:.8}
-      .nte-history-item-toggle:hover{opacity:1}
-      .nte-history-item-toggle-chevron{display:inline-block;transition:transform .18s ease}
+      .nte-history-link{color:inherit;text-decoration:underline;text-decoration-style:dotted}
+      .nte-history-item-toggle{display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:0 8px 0 10px;border-radius:8px;border:0;background:rgba(148,163,184,.12);color:inherit;font:inherit;font-size:11px;font-weight:700;line-height:1;cursor:pointer;white-space:nowrap;transition:background-color .15s ease}
+      .nte-history-item-toggle:hover{background:rgba(148,163,184,.2)}
+      .nte-history-item-toggle-chevron{display:inline-flex;transition:transform .18s ease}
       .nte-history-item.is-open .nte-history-item-toggle-chevron{transform:rotate(90deg)}
       .nte-history-item-body[hidden]{display:none!important}
       .nte-history-proof-slot[hidden]{display:none!important}
-      .nte-history-proofs{margin-top:12px;padding:12px;border-radius:12px;background:rgba(2,6,23,.2);border:1px solid rgba(148,163,184,.14)}
-      .light-theme .nte-history-proofs{background:rgba(255,255,255,.82);border-color:rgba(148,163,184,.16)}
+      .nte-history-proofs{margin-top:10px;padding:12px;border-radius:12px;background:rgba(148,163,184,.05);border:1px solid rgba(148,163,184,.12)}
+      .light-theme .nte-history-proofs{background:rgba(15,23,42,.025);border-color:rgba(15,23,42,.08)}
       .nte-history-proofs-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
-      .nte-history-proofs-title{font-size:12px;font-weight:800}
-      .nte-history-proofs-sub{margin-top:4px;font-size:11px;line-height:1.45;opacity:.78}
-      .nte-history-proof-loading{margin-top:12px;display:flex;align-items:center;gap:8px;font-size:11px;opacity:.78}
-      .nte-history-proof-loading-spinner{width:13px;height:13px;border:2px solid currentColor;border-right-color:transparent;border-radius:999px;animation:nteHistorySpin .72s linear infinite}
-      .nte-history-proofs-grid{margin-top:12px;display:grid;gap:8px}
+      .nte-history-proofs-title{font-size:13px;font-weight:800}
+      .nte-history-proofs-for{font-weight:600;opacity:.6}
+      .nte-history-proofs-sub{margin-top:2px;font-size:12px;line-height:1.45;opacity:.68}
+      .nte-history-proofs-grid{margin-top:10px;display:grid;gap:8px}
+      .nte-history-proof-skel{display:grid;gap:8px;padding:14px 12px}
+      .nte-history-proof-skel .nte-history-skel{display:block}
       ${window.__nte_history_proof_styles()}
-      .nte-history-proof-more{display:inline-flex;align-items:center;justify-content:center;min-width:84px;height:84px;padding:0 12px;border-radius:10px;background:rgba(148,163,184,.12);border:1px dashed rgba(148,163,184,.2);font-size:11px;font-weight:800;text-decoration:none;color:inherit}
-      .nte-history-list{margin-top:12px;display:flex;flex-direction:column;gap:8px}
-      .nte-history-entry{padding:10px 11px;border-radius:10px;background:rgba(2,6,23,.24);border:1px solid rgba(148,163,184,.12)}
-      .light-theme .nte-history-entry{background:rgba(255,255,255,.82);border-color:rgba(148,163,184,.16)}
-      .nte-history-entry-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+      .nte-history-list{margin-top:10px;display:flex;flex-direction:column;border-radius:12px;background:rgba(2,6,23,.22);box-shadow:inset 0 0 0 1px rgba(148,163,184,.1);overflow:hidden}
+      .light-theme .nte-history-list{background:rgba(15,23,42,.025);box-shadow:inset 0 0 0 1px rgba(15,23,42,.07)}
+      .nte-history-entry{padding:10px 12px;transition:background-color .15s ease}
+      .nte-history-entry+.nte-history-entry{border-top:1px solid rgba(148,163,184,.1)}
+      .light-theme .nte-history-entry+.nte-history-entry{border-top-color:rgba(15,23,42,.07)}
+      .nte-history-entry.is-open{background:rgba(148,163,184,.05)}
+      .light-theme .nte-history-entry.is-open{background:rgba(15,23,42,.03)}
+      .nte-history-entry-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
       .nte-history-entry-main{min-width:0;flex:1}
-      .nte-history-entry-flow{font-size:12px;font-weight:700;line-height:1.4;min-width:0}
+      .nte-history-entry-flow{font-size:13px;font-weight:700;line-height:1.35;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       .nte-history-user-chip{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;max-width:100%;vertical-align:top}
       .nte-history-user-name{min-width:0}
       .nte-history-user-badge{display:inline-flex;align-items:center;padding:2px 6px;border-radius:999px;font-size:10px;font-weight:800;line-height:1;background:rgba(96,165,250,.18);border:1px solid rgba(96,165,250,.28);color:#bfdbfe}
       .light-theme .nte-history-user-badge{color:#1d4ed8}
-      .nte-history-entry-side{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
-      .nte-history-entry-time{flex:0 0 auto;text-align:right;font-size:11px;line-height:1.35;opacity:.74}
-      .nte-history-entry-meta{margin-top:6px;font-size:11px;line-height:1.45;opacity:.76}
-      .nte-history-entry-meta-row{margin-top:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-      .nte-history-entry-meta-row .nte-history-entry-meta{margin-top:0}
-      .nte-history-entry-pills{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-      .nte-history-entry-toggle{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:999px;border:1px solid rgba(148,163,184,.18);background:rgba(148,163,184,.08);color:inherit;font:inherit;font-size:11px;font-weight:700;cursor:pointer;transition:transform .18s ease,border-color .18s ease,background-color .18s ease}
-      .nte-history-entry-toggle:hover{background:rgba(148,163,184,.14);border-color:rgba(148,163,184,.28)}
-      .nte-history-entry-toggle-chevron{display:inline-block;transition:transform .18s ease}
+      .nte-history-entry-side{flex:0 0 auto;display:flex;align-items:center;gap:10px}
+      .nte-history-entry-time{flex:0 0 auto;font-size:12px;line-height:1.3;opacity:.62;white-space:nowrap;cursor:default}
+      .nte-history-entry-meta{margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 7px;font-size:12px;line-height:1.35;opacity:.75}
+      .nte-history-entry-toggle{display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:0 8px 0 10px;border-radius:8px;border:0;background:rgba(148,163,184,.12);color:inherit;font:inherit;font-size:11px;font-weight:700;line-height:1;cursor:pointer;white-space:nowrap;transition:background-color .15s ease}
+      .nte-history-entry-toggle:hover{background:rgba(148,163,184,.2)}
+      .light-theme .nte-history-entry-toggle{background:rgba(15,23,42,.06)}
+      .light-theme .nte-history-entry-toggle:hover{background:rgba(15,23,42,.1)}
+      .nte-history-entry-toggle:active,.nte-history-item-toggle:active,.nte-history-proof-btn:active{transform:scale(.96)}
+      .nte-history-entry-toggle-chevron{display:inline-flex;transition:transform .18s ease}
       .nte-history-entry.is-open .nte-history-entry-toggle-chevron{transform:rotate(90deg)}
-      .nte-history-arrow{opacity:.54;padding:0 4px}
-      .nte-history-entry-expand{margin-top:12px;padding-top:12px;border-top:1px solid rgba(148,163,184,.12)}
-      .nte-history-trade-card{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:stretch}
-      .nte-history-trade-sep{display:flex;align-items:center;justify-content:center;padding:0 2px}
-      .nte-history-trade-sep-label{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.6}
-      .nte-history-trade-side{padding:12px;border-radius:12px;background:rgba(15,23,42,.24);border:1px solid rgba(148,163,184,.12)}
-      .light-theme .nte-history-trade-side{background:rgba(255,255,255,.82);border-color:rgba(148,163,184,.16)}
-      .nte-history-trade-side-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:10px}
-      .nte-history-trade-side-label{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:800;line-height:1.35;word-break:break-word}
-      .nte-history-trade-side-verb{opacity:.72;font-weight:700}
-      .nte-history-trade-side-total{margin-top:4px;font-size:13px;font-weight:800;line-height:1.35}
-      .nte-history-trade-side-count{font-size:11px;line-height:1.4;opacity:.7}
-      .nte-history-trade-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-      .nte-history-trade-slot{display:flex;align-items:flex-start;gap:8px;min-width:0;padding:8px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(148,163,184,.12)}
-      .light-theme .nte-history-trade-slot{background:rgba(241,245,249,.88)}
-      .nte-history-trade-slot.is-focus{border-color:rgba(96,165,250,.42);box-shadow:0 0 0 1px rgba(96,165,250,.18) inset;background:linear-gradient(135deg,rgba(96,165,250,.12),rgba(255,255,255,.04))}
-      .light-theme .nte-history-trade-slot.is-focus{background:linear-gradient(135deg,rgba(96,165,250,.12),rgba(255,255,255,.92))}
-      .nte-history-trade-slot-thumb{width:34px;height:34px;border-radius:8px;object-fit:cover;flex:0 0 auto;background:rgba(15,23,42,.5)}
-      .light-theme .nte-history-trade-slot-thumb{background:rgba(226,232,240,.9)}
+      .nte-history-arrow{opacity:.45;padding:0 5px;font-weight:600}
+      .nte-history-entry-expand{margin-top:10px}
+      .nte-history-trade-card{display:grid;grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);gap:6px;align-items:start}
+      .nte-history-trade-sep{display:flex;align-items:center;justify-content:center;align-self:stretch;opacity:.45}
+      .nte-history-trade-side{min-width:0;padding:8px;border-radius:10px;background:rgba(148,163,184,.06)}
+      .nte-history-trade-side{container-type:inline-size}@container (max-width:250px){.nte-history-trade-side-count{display:none}}
+      .light-theme .nte-history-trade-side{background:rgba(15,23,42,.035)}
+      .nte-history-trade-side-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:2px 4px 8px}
+      .nte-history-trade-side-label{display:flex;align-items:baseline;gap:5px;min-width:0;font-size:12px;font-weight:700;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .nte-history-trade-side-label>*{flex:0 0 auto}.nte-history-trade-side-label>:first-child{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+      .nte-history-trade-side-verb{opacity:.6;font-weight:600}
+      .nte-history-trade-side-total{flex:0 0 auto;font-size:13px;font-weight:800;line-height:1.35}
+      .nte-history-trade-side-count{flex:0 0 auto;font-size:11px;font-weight:600;opacity:.55}
+      .nte-history-trade-grid{display:flex;flex-direction:column;gap:2px}
+      .nte-history-trade-slot{display:flex;align-items:center;gap:8px;min-width:0;padding:5px 6px 5px 4px;border-radius:7px}
+      .nte-history-trade-slot.is-focus{background:rgba(96,165,250,.13);box-shadow:inset 0 0 0 1px rgba(96,165,250,.3)}
+      .light-theme .nte-history-trade-slot.is-focus{background:rgba(59,130,246,.08);box-shadow:inset 0 0 0 1px rgba(59,130,246,.28)}
+      .nte-history-trade-slot-thumb{width:28px;height:28px;border-radius:6px;object-fit:cover;flex:0 0 auto;background:rgba(15,23,42,.5);outline:1px solid rgba(255,255,255,.1);outline-offset:-1px}
+      .light-theme .nte-history-trade-slot-thumb{background:rgba(226,232,240,.9);outline-color:rgba(0,0,0,.1)}
       .nte-history-trade-slot-thumb--empty{display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:rgba(148,163,184,.8)}
       .nte-history-trade-slot-copy{min-width:0;flex:1}
-      .nte-history-trade-slot-name{font-size:11px;font-weight:800;line-height:1.35;word-break:break-word}
-      .nte-history-trade-slot-meta{margin-top:3px;font-size:10px;line-height:1.35;opacity:.74}
-      .nte-history-trade-more{margin-top:8px;font-size:11px;font-weight:700;line-height:1.4;opacity:.72}
-      .nte-history-empty{margin-top:12px;padding:12px;border-radius:10px;background:rgba(15,23,42,.28);border:1px dashed rgba(148,163,184,.18);font-size:12px;line-height:1.5;opacity:.82}
-      .light-theme .nte-history-empty{background:rgba(255,255,255,.8)}
-      .nte-history-loading-card{padding:12px;border-radius:12px;background:rgba(255,255,255,.045);border:1px solid rgba(148,163,184,.14)}
-      .light-theme .nte-history-loading-card{background:rgba(241,245,249,.92);border-color:rgba(148,163,184,.18)}
+      .nte-history-trade-slot-name{font-size:12px;font-weight:600;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .nte-history-trade-slot-meta{flex:0 0 auto;font-size:12px;font-weight:700;line-height:1.35;opacity:.8}
+      .nte-history-trade-more{padding:4px 4px 0;font-size:11px;font-weight:600;line-height:1.4;opacity:.6}
+      .nte-history-empty{margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(148,163,184,.07);font-size:12px;line-height:1.5;opacity:.8}
+      .light-theme .nte-history-empty{background:rgba(15,23,42,.035)}
+      .nte-history-loading-card{padding:12px}
+      .nte-history-loading-card+.nte-history-loading-card{border-top:1px solid rgba(148,163,184,.12)}
       .nte-history-skel{border-radius:999px;background:linear-gradient(90deg,rgba(148,163,184,.14),rgba(148,163,184,.3),rgba(148,163,184,.14));background-size:220% 100%;animation:nteHistoryPulse 1.15s linear infinite}
-      .nte-history-skel-thumb{width:44px;height:44px;border-radius:10px}
+      .nte-history-skel-thumb{width:40px;height:40px;border-radius:10px}
       .nte-history-skel-line{height:10px}
       .nte-history-skel-line.is-wide{width:68%}
       .nte-history-skel-line.is-mid{width:44%;margin-top:8px}
@@ -20544,11 +20556,10 @@
         .nte-history-head{flex-direction:column;align-items:stretch}
         .nte-history-head-actions{align-items:stretch;min-width:0}
         .nte-history-switches{width:100%}
-        .nte-history-entry-top{flex-direction:column;align-items:stretch}
-        .nte-history-entry-side{width:100%;flex-direction:row;align-items:center;justify-content:space-between}
-        .nte-history-entry-time{text-align:left}
         .nte-history-trade-card{grid-template-columns:minmax(0,1fr)}
-        .nte-history-trade-sep{display:none}
+        .nte-history-trade-sep{transform:rotate(90deg);height:18px}
+        .nte-history-item-top{flex-wrap:wrap}
+        .nte-history-item-actions{width:100%;justify-content:flex-end}
       }
       @keyframes nteHistoryPulse{to{background-position:-220% 0}}
     `;
@@ -20654,7 +20665,7 @@
   }
 
   function render_trade_history_close_button() {
-    return '<button type="button" class="nte-history-close">Close</button>';
+    return '<button type="button" class="nte-history-close" aria-label="Close history" title="Close"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
   }
 
   function render_trade_history_head_actions(mode, item_side) {
@@ -20740,9 +20751,7 @@
           `<span class="nte-history-pill is-note">${copy_count} copies</span>`,
         );
     }
-    return pills.length
-      ? `<div class="nte-history-entry-pills">${pills.join("")}</div>`
-      : "";
+    return pills.join("");
   }
 
   function is_trade_history_focus_item(item, focus_item, mode) {
@@ -20767,18 +20776,18 @@
       : `<div class="nte-history-trade-slot-thumb nte-history-trade-slot-thumb--empty">?</div>`;
     let stat_text =
       Number(item?.value || 0) > 0
-        ? `Value ${nte_history_format_number(item.value)}`
+        ? nte_history_format_number(item.value)
         : Number(item?.rap || 0) > 0
           ? `RAP ${nte_history_format_number(item.rap)}`
-          : `Asset ${nte_history_esc(item?.assetId || "")}`;
+          : "";
     let is_focus = is_trade_history_focus_item(item, focus_item, mode);
     return `
       <div class="nte-history-trade-slot${is_focus ? " is-focus" : ""}">
         ${thumb_html}
         <div class="nte-history-trade-slot-copy">
-          <div class="nte-history-trade-slot-name">${nte_history_esc(item?.name || `Asset ${item?.assetId || ""}`)}</div>
-          <div class="nte-history-trade-slot-meta">${stat_text}</div>
+          <div class="nte-history-trade-slot-name" title="${nte_history_attr_esc(item?.name || "")}">${nte_history_esc(item?.name || `Asset ${item?.assetId || ""}`)}</div>
         </div>
+        ${stat_text ? `<div class="nte-history-trade-slot-meta">${stat_text}</div>` : ""}
       </div>
     `;
   }
@@ -20809,11 +20818,8 @@
     return `
       <div class="nte-history-trade-side">
         <div class="nte-history-trade-side-head">
-          <div>
-            <div class="nte-history-trade-side-label">${user_html}<span class="nte-history-trade-side-verb"> gave</span></div>
-            <div class="nte-history-trade-side-total">${nte_history_format_number(total)} total value</div>
-          </div>
-          <div class="nte-history-trade-side-count">${list.length} item${list.length === 1 ? "" : "s"}</div>
+          <div class="nte-history-trade-side-label">${user_html}<span class="nte-history-trade-side-verb">gave</span><span class="nte-history-trade-side-count">${list.length} item${list.length === 1 ? "" : "s"}</span></div>
+          <div class="nte-history-trade-side-total">${nte_history_format_number(total)}</div>
         </div>
         <div class="nte-history-trade-grid">${slots_html}</div>
         ${more_html}
@@ -20854,12 +20860,16 @@
       ).trim() ||
       (/^\d+$/.test(requester_id) ? `User ${requester_id}` : requester_id) ||
       "Unknown";
+    // The side that gave the tracked item goes first, matching the row's "A → B" and "gave → got".
+    let focus_in_request = request.some((x) => is_trade_history_focus_item(x, focus_item, mode));
+    let offer_html = render_trade_history_trade_side(offerer_id, offerer_name, offer, Number(trade?.offerTotal || 0), focus_item, current_partner_id, mode);
+    let request_html = render_trade_history_trade_side(requester_id, requester_name, request, Number(trade?.requestTotal || 0), focus_item, current_partner_id, mode);
     return `
       <div class="nte-history-entry-expand" hidden>
         <div class="nte-history-trade-card">
-          ${render_trade_history_trade_side(offerer_id, offerer_name, offer, Number(trade?.offerTotal || 0), focus_item, current_partner_id, mode)}
-          <div class="nte-history-trade-sep"><span class="nte-history-trade-sep-label">for</span></div>
-          ${render_trade_history_trade_side(requester_id, requester_name, request, Number(trade?.requestTotal || 0), focus_item, current_partner_id, mode)}
+          ${focus_in_request ? request_html : offer_html}
+          <div class="nte-history-trade-sep" aria-label="for"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg></div>
+          ${focus_in_request ? offer_html : request_html}
         </div>
       </div>
     `;
@@ -20956,7 +20966,7 @@
         );
         let label = toggle_btn.querySelector(".nte-history-item-toggle-label");
         if (label)
-          label.textContent = should_open ? "Hide history" : "Show history";
+          label.textContent = should_open ? "Hide" : "History";
       }
       sync_more_foot();
     }
@@ -20973,22 +20983,17 @@
 
   function render_trade_history_proof_loading() {
     return `
-      <div class="nte-history-proofs">
-        <div class="nte-history-proofs-title">Loading proofs</div>
-        <div class="nte-history-proof-loading">
-          <span class="nte-history-proof-loading-spinner" aria-hidden="true"></span>
-          <span>Searching recent proof posts for this item.</span>
-        </div>
+      <div class="nte-history-proofs" aria-busy="true">
+        <div class="nte-history-proofs-title">Proofs</div>
+        <div class="nte-history-proofs-sub">Searching proof posts for this item.</div>
+        <div class="nte-history-proofs-grid"><div class="nte-history-proof-card nte-history-proof-skel"><span class="nte-history-skel nte-history-skel-line is-wide"></span><span class="nte-history-skel nte-history-skel-line is-mid"></span></div></div>
       </div>
     `;
   }
 
   function render_trade_history_proof_image_loading() {
     return `
-      <div class="nte-history-proof-loading">
-        <span class="nte-history-proof-loading-spinner" aria-hidden="true"></span>
-        <span>Fetching proof screenshots.</span>
-      </div>
+      <div class="nte-history-proof-attachments" aria-busy="true"><span class="nte-history-proof-thumb nte-history-skel"></span><span class="nte-history-proof-thumb nte-history-skel"></span><span class="nte-history-proof-thumb nte-history-skel"></span></div>
     `;
   }
 
@@ -20998,12 +21003,9 @@
 
   function get_trade_history_proof_image_button_label(state, count) {
     let image_count = Math.max(0, Number(count || 0));
-    if (state === "loading")
-      return image_count === 1 ? "Loading Image" : "Loading Images";
-    if (state === "open")
-      return image_count === 1 ? "Hide Image" : "Hide Images";
-    if (image_count <= 1) return "Show Image";
-    return `Show Images (${image_count})`;
+    if (state === "loading") return "Loading…";
+    if (state === "open") return image_count === 1 ? "Hide image" : "Hide images";
+    return image_count <= 1 ? "Show image" : `Show ${image_count} images`;
   }
 
   function close_trade_history_proof_lightbox() {
@@ -21110,8 +21112,8 @@
         : "";
     return `
       <div class="nte-history-proof-actions">
-        <button type="button" class="nte-history-proof-images-btn" data-proof-index="${index}" data-attachment-count="${attachment_count}" aria-expanded="false">
-          <span class="nte-history-proof-images-btn-label">${nte_history_esc(get_trade_history_proof_image_button_label("idle", attachment_count))}</span>
+        <button type="button" class="nte-history-proof-images-btn" data-proof-index="${index}" data-attachment-count="${attachments.length}" aria-expanded="false">
+          <span class="nte-history-proof-images-btn-label">${nte_history_esc(get_trade_history_proof_image_button_label("idle", attachments.length))}</span>
         </button>
         ${more_html}
       </div>
@@ -21128,19 +21130,19 @@
       (request?.assetId ? `Asset ${request.assetId}` : "this item");
     let count = Math.max(Number(response?.count || 0), results.length);
     let sub_text = count
-      ? `Showing ${visible.length} of ${count} proof${count === 1 ? "" : "s"} matched by ${response?.searchMode === "asset" ? "asset id" : "item name"}.`
-      : "No proof posts found for this item right now.";
+      ? `${count} proof post${count === 1 ? "" : "s"} matched by ${response?.searchMode === "asset" ? "asset id" : "item name"}${visible.length < count ? `, latest ${visible.length} shown` : ""}.`
+      : "Nobody has posted a proof for this item yet.";
     let cards_html = visible
       .map((entry, index) => {
         let attachment_count = Math.max(
           Number(entry?.attachmentCount || 0),
           Array.isArray(entry?.attachments) ? entry.attachments.length : 0,
         );
-        let meta_parts = [
-          `${attachment_count} image${attachment_count === 1 ? "" : "s"}`,
-        ];
+        let meta_parts = [];
         let proof_age = nte_history_format_age(entry?.timestamp);
         if (proof_age) meta_parts.push(proof_age);
+        if (attachment_count)
+          meta_parts.push(`${attachment_count} image${attachment_count === 1 ? "" : "s"}`);
         let meta_title =
           Number(entry?.timestamp) > 0
             ? nte_history_format_date(entry.timestamp)
@@ -21149,7 +21151,7 @@
           <article class="nte-history-proof-card">
             <div class="nte-history-proof-card-head">
               <div class="nte-history-proof-card-title">Proof ${index + 1}</div>
-              <div class="nte-history-proof-card-meta"${meta_title ? ` title="${nte_history_attr_esc(meta_title)}"` : ""}>${nte_history_esc(meta_parts.join(" | "))}</div>
+              <div class="nte-history-proof-card-meta"${meta_title ? ` title="${nte_history_attr_esc(meta_title)}"` : ""}>${nte_history_esc(meta_parts.join(" · "))}</div>
             </div>
             <div class="nte-history-proof-card-text">${nte_history_multiline_html(entry?.content || "No proof text.")}</div>
             ${render_trade_history_proof_attachments(entry, index)}
@@ -21161,7 +21163,7 @@
       <div class="nte-history-proofs">
         <div class="nte-history-proofs-head">
           <div>
-            <div class="nte-history-proofs-title">Proofs for ${nte_history_esc(item_name)}</div>
+            <div class="nte-history-proofs-title">Proofs<span class="nte-history-proofs-for"> for ${nte_history_esc(item_name)}</span></div>
             <div class="nte-history-proofs-sub">${nte_history_esc(sub_text)}</div>
           </div>
         </div>
@@ -21188,10 +21190,10 @@
     if (label)
       label.textContent =
         state === "loading"
-          ? "Loading"
+          ? "Loading…"
           : state === "open"
-            ? "Hide Proofs"
-            : "View Proofs";
+            ? "Hide proofs"
+            : "Proofs";
   }
 
   function set_trade_history_proof_images_button_state(btn, state) {
@@ -21295,6 +21297,8 @@
         if (!slot.hidden) {
           slot.hidden = true;
           set_trade_history_proof_button_state(btn, "idle");
+          if (!item.querySelector(".nte-history-item-toggle"))
+            panel.__nte_set_history_item_open_state?.(item, false);
           return;
         }
 
@@ -21355,7 +21359,7 @@
     for (let btn of panel.querySelectorAll(".nte-history-entry-toggle")) {
       btn.setAttribute("aria-expanded", "false");
       let label = btn.querySelector(".nte-history-entry-toggle-label");
-      if (label) label.textContent = "Show trade";
+      if (label) label.textContent = "Trade";
     }
     if (panel.dataset.nteHistoryTradeBound === "1") return;
     panel.dataset.nteHistoryTradeBound = "1";
@@ -21372,7 +21376,7 @@
       expand.hidden = !should_open;
       btn.setAttribute("aria-expanded", should_open ? "true" : "false");
       let label = btn.querySelector(".nte-history-entry-toggle-label");
-      if (label) label.textContent = should_open ? "Hide trade" : "Show trade";
+      if (label) label.textContent = should_open ? "Hide" : "Trade";
     });
   }
 
@@ -21394,6 +21398,7 @@
 
   function nte_history_format_age(timestamp) {
     let time = Number(timestamp) || 0;
+    if (!(time > 0)) return "";
     if (time > 0 && time < 10000000000) time *= 1000;
     let diff = Date.now() - time;
     if (!(diff >= 0)) return "";
@@ -22630,11 +22635,12 @@
     found_count,
     total_count,
   ) {
-    let side_copy = get_trade_history_side_copy(item_side);
-    let count_copy = `${found_count}/${total_count || 0} item${total_count === 1 ? "" : "s"}`;
-    return mode === "asset"
-      ? `Found database matches for ${count_copy} across all copies on ${side_copy.scope_label}.`
-      : `Found database matches for ${count_copy} on ${side_copy.scope_label} in this trade.`;
+    let total = total_count || 0;
+    if (!total) return "";
+    let lead = !found_count
+      ? `No recorded trades for ${total === 1 ? "this item" : `these ${total} items`}`
+      : `${found_count} of ${total} item${total === 1 ? "" : "s"} ${found_count === 1 ? "has" : "have"} recorded trades`;
+    return mode === "asset" ? `${lead}, counting every copy.` : `${lead}, for these exact copies.`;
   }
 
   function render_trade_history_loading(
@@ -22681,8 +22687,8 @@
           <div class="nte-history-title">History unavailable</div>
           <div class="nte-history-sub">${nte_history_esc(message || "Could not load trade history right now.")}</div>
         </div>
-        <button type="button" class="nte-history-close">Close</button>
       </div>
+      ${render_trade_history_close_button()}
     `;
     let close_btn = panel.querySelector(".nte-history-close");
     if (close_btn) {
@@ -22702,28 +22708,51 @@
   ) {
     let flow = `${nte_history_profile_html(entry.ownerBeforeId || entry.owner_before_id, entry.ownerBeforeName || entry.owner_before_name || entry.offererName || entry.offerer_name, current_partner_id)}<span class="nte-history-arrow">&rarr;</span>${nte_history_profile_html(entry.ownerAfterId || entry.owner_after_id, entry.ownerAfterName || entry.owner_after_name || entry.requesterName || entry.requester_name, current_partner_id)}`;
     let kind = String(entry?.kind || "").trim();
-    let meta = kind
-      ? `Trade completed &bull; ${nte_history_esc(kind)}`
-      : entry?.tradeId
-        ? `Trade completed &bull; Trade #${nte_history_esc(entry.tradeId)}`
-        : "Trade completed";
+    let trade = entry?.trade || null;
     let has_trade = !!(
-      entry?.trade &&
-      (Array.isArray(entry.trade.offer) || Array.isArray(entry.trade.request))
+      trade &&
+      (Array.isArray(trade.offer) || Array.isArray(trade.request))
     );
-    let pills_html = render_trade_history_entry_pills(entry, mode);
+    // Gain or loss for whoever gave this item: what they got minus what they gave.
+    let side = String(entry?.side || "");
+    if (has_trade && focus_item) {
+      if ((trade.offer || []).some((x) => is_trade_history_focus_item(x, focus_item, mode))) side = "offer";
+      else if ((trade.request || []).some((x) => is_trade_history_focus_item(x, focus_item, mode))) side = "request";
+    }
+    let meta_bits = [];
+    if (has_trade && (side === "offer" || side === "request")) {
+      let gave = Number((side === "offer" ? trade.offerTotal : trade.requestTotal) || 0);
+      let got = Number((side === "offer" ? trade.requestTotal : trade.offerTotal) || 0);
+      let delta = got - gave;
+      meta_bits.push(
+        delta > 0
+          ? `<span class="nte-history-pill is-up">+${nte_history_format_number(delta)}</span>`
+          : delta < 0
+            ? `<span class="nte-history-pill is-down">-${nte_history_format_number(Math.abs(delta))}</span>`
+            : '<span class="nte-history-pill">Even</span>',
+      );
+      if (kind) meta_bits.push(`<span>${nte_history_esc(kind.charAt(0).toUpperCase() + kind.slice(1))}</span>`);
+      meta_bits.push(`<span>${nte_history_format_number(gave)} &rarr; ${nte_history_format_number(got)}</span>`);
+    } else {
+      let pills_html = render_trade_history_entry_pills(entry, mode);
+      if (pills_html) meta_bits.push(pills_html);
+      if (kind) meta_bits.push(`<span>${nte_history_esc(kind.charAt(0).toUpperCase() + kind.slice(1))}</span>`);
+      else if (entry?.tradeId) meta_bits.push(`<span>Trade #${nte_history_esc(entry.tradeId)}</span>`);
+    }
+    let meta = meta_bits.join('<span class="nte-history-dot" aria-hidden="true"></span>');
+    let age = nte_history_format_age(entry.timestamp) || nte_history_format_date(entry.timestamp);
     let toggle_html = has_trade
-      ? `<button type="button" class="nte-history-entry-toggle" aria-expanded="false"><span class="nte-history-entry-toggle-label">Show trade</span><span class="nte-history-entry-toggle-chevron">&rsaquo;</span></button>`
+      ? `<button type="button" class="nte-history-entry-toggle" aria-expanded="false"><span class="nte-history-entry-toggle-label">Trade</span><span class="nte-history-entry-toggle-chevron"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></button>`
       : "";
     return `
       <div class="nte-history-entry">
         <div class="nte-history-entry-top">
           <div class="nte-history-entry-main">
             <div class="nte-history-entry-flow">${flow}</div>
-            <div class="nte-history-entry-meta-row"><div class="nte-history-entry-meta">${meta}</div>${pills_html}</div>
+            ${meta ? `<div class="nte-history-entry-meta">${meta}</div>` : ""}
           </div>
           <div class="nte-history-entry-side">
-            <div class="nte-history-entry-time">${nte_history_esc(nte_history_format_date(entry.timestamp))}<br>${nte_history_esc(nte_history_format_age(entry.timestamp))}</div>
+            <div class="nte-history-entry-time" title="${nte_history_attr_esc(nte_history_format_date(entry.timestamp))}">${nte_history_esc(age)}</div>
             ${toggle_html}
           </div>
         </div>
@@ -22744,42 +22773,32 @@
     let can_view_proofs = !!(proof_name || /^\d+$/.test(proof_asset_id));
     let hold_meta = get_trade_history_item_hold_meta(item, current_owner, mode);
     let thumb_html = item.thumb
-      ? `<img class="nte-history-thumb" src="${nte_history_esc(item.thumb)}" alt="">`
+      ? `<img class="nte-history-thumb" src="${nte_history_attr_esc(item.thumb)}" alt="">`
       : `<div class="nte-history-thumb nte-history-thumb--empty">?</div>`;
     let trade_count = Number(item.tradeCount || 0);
-    let pills = [];
-    pills.push(
-      `<span class="nte-history-pill">${trade_count} trade${trade_count === 1 ? "" : "s"}</span>`,
-    );
-    if (mode === "asset") {
-      pills.push('<span class="nte-history-pill is-note">All copies</span>');
-      if (Number(item.tradeItemCount || 0) > 1) {
-        pills.push(
-          `<span class="nte-history-pill is-note">${nte_history_esc(item.tradeItemCount)} in this trade</span>`,
-        );
-      }
-      if (item.missingAssetId)
-        pills.push(
-          '<span class="nte-history-pill is-muted">Asset id missing</span>',
-        );
-    } else {
-      if (item.known)
-        pills.push('<span class="nte-history-pill is-good">Known UAID</span>');
-      if (item.missingUaid)
-        pills.push(
-          '<span class="nte-history-pill is-muted">UAID missing</span>',
-        );
-    }
-    let link_html =
+    // One quiet status line instead of a row of pills.
+    let status_bits = [
+      trade_count
+        ? `<span class="nte-history-count">${trade_count} trade${trade_count === 1 ? "" : "s"}</span>`
+        : '<span class="nte-history-count is-zero">No recorded trades</span>',
+    ];
+    if (mode === "asset" && Number(item.tradeItemCount || 0) > 1)
+      status_bits.push(`<span>${nte_history_esc(item.tradeItemCount)} in this trade</span>`);
+    if (mode === "asset" && item.missingAssetId)
+      status_bits.push('<span title="Roblox did not return this item\'s asset id">Item not identified</span>');
+    if (mode !== "asset" && item.missingUaid)
+      status_bits.push('<span title="Roblox did not return this copy\'s UAID, so results cover the item">Copy not identified</span>');
+    let link_href =
       mode === "asset"
         ? item.assetId
-          ? `<div class="nte-history-item-link"><a href="${nte_history_esc(c.getRolimonsProfileUrl(item.assetId))}" target="_blank" rel="noopener noreferrer">Open item on Rolimons</a></div>`
+          ? c.getRolimonsProfileUrl(item.assetId)
           : ""
         : item.uaid || item.ciiid
-          ? `<div class="nte-history-item-link"><a href="${nte_history_esc(
-              ownership_link_url(item.uaid || item.ciiid),
-            )}" target="_blank" rel="noopener noreferrer">Open UAID on Rolimons</a></div>`
+          ? ownership_link_url(item.uaid || item.ciiid)
           : "";
+    let link_html = link_href
+      ? `<a class="nte-history-item-ext" href="${nte_history_attr_esc(link_href)}" target="_blank" rel="noopener noreferrer" title="${mode === "asset" ? "Open item on Rolimons" : "Open this copy on Rolimons"}" aria-label="${mode === "asset" ? "Open item on Rolimons" : "Open this copy on Rolimons"}"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>`
+      : "";
     let body_html = "";
     if (mode === "asset" && item.missingAssetId) {
       body_html =
@@ -22788,38 +22807,42 @@
       // Only block when we truly have nothing. History is fetched at asset
       // level now, so UAID-less rows can still have usable match lists.
       body_html =
-        '<div class="nte-history-empty">Could not resolve this item instance from Roblox trade data, so there is nothing reliable to search yet.</div>';
+        '<div class="nte-history-empty">Roblox did not identify this exact copy, so it has no copy history. Switch to All copies to see trades of this item.</div>';
     } else if (!trade_count) {
       body_html = `<div class="nte-history-empty">${mode === "asset" ? "No recent trade history found for this item yet." : "No recent trade history found for this item yet."}</div>`;
     } else {
       body_html = `<div class="nte-history-list">${(item.history || []).map((entry) => render_trade_history_entry(entry, item, current_partner_id, mode)).join("")}</div>`;
     }
-    let toggle_html = use_item_toggle
-      ? `<button type="button" class="nte-history-item-toggle" aria-expanded="false"><span class="nte-history-item-toggle-label">Show history</span><span class="nte-history-item-toggle-chevron">&rsaquo;</span></button>`
-      : "";
+    // Nothing to expand on an item with no trades; its proofs button still opens the body.
+    let toggle_html =
+      use_item_toggle && trade_count > 0
+        ? `<button type="button" class="nte-history-item-toggle" aria-expanded="false"><span class="nte-history-item-toggle-label">History</span><span class="nte-history-item-toggle-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>`
+        : "";
     return `
-      <section class="nte-history-item">
+      <section class="nte-history-item${trade_count ? "" : " is-empty"}">
         <div class="nte-history-item-top">
           ${thumb_html}
           <div class="nte-history-item-copy">
             <div class="nte-history-item-name-row">
               <div class="nte-history-item-name">${nte_history_esc(item.name || "Unknown Item")}</div>
-              ${
-                can_view_proofs
-                  ? `<button type="button" class="nte-history-proof-btn" data-proof-name="${nte_history_attr_esc(proof_name)}" data-proof-asset-id="${nte_history_attr_esc(proof_asset_id)}" aria-expanded="false"><span class="nte-history-proof-btn-label">View Proofs</span></button>`
-                  : ""
-              }
+              ${link_html}
             </div>
-            <div class="nte-history-item-meta">${pills.join("")}</div>
+            <div class="nte-history-item-meta">${status_bits.join('<span class="nte-history-dot" aria-hidden="true"></span>')}</div>
             ${
               hold_meta
                 ? `<div class="nte-history-item-held" title="${nte_history_attr_esc(hold_meta.title)}"><span class="nte-history-item-held-copy">Held by ${nte_history_esc(hold_meta.owner)}${hold_meta.since ? ` since ${nte_history_esc(hold_meta.since)}` : ""}</span>${hold_meta.age ? `<span class="nte-history-item-held-age">${nte_history_esc(hold_meta.age)}</span>` : ""}</div>`
                 : ""
             }
-            ${link_html}
+          </div>
+          <div class="nte-history-item-actions">
+            ${
+              can_view_proofs
+                ? `<button type="button" class="nte-history-proof-btn" data-proof-name="${nte_history_attr_esc(proof_name)}" data-proof-asset-id="${nte_history_attr_esc(proof_asset_id)}" aria-expanded="false"><span class="nte-history-proof-btn-label">Proofs</span></button>`
+                : ""
+            }
+            ${toggle_html}
           </div>
         </div>
-        ${toggle_html}
         <div class="nte-history-item-body"${use_item_toggle ? " hidden" : ""}>
           ${can_view_proofs ? '<div class="nte-history-proof-slot" hidden></div>' : ""}
           ${body_html}
@@ -22838,7 +22861,11 @@
     offer_items,
     limit,
   ) {
-    let items = merge_trade_history_offer_item_state(data?.items, offer_items);
+    // Items with recorded trades first (stable sort keeps offer order otherwise).
+    let items = merge_trade_history_offer_item_state(data?.items, offer_items)
+      .map((item, index) => [item, index])
+      .sort((a, b) => (Number(b[0].tradeCount || 0) > 0) - (Number(a[0].tradeCount || 0) > 0) || a[1] - b[1])
+      .map(([item]) => item);
     let current_partner_id = get_selected_trade_partner_id(row) || "";
     let current_owner = get_history_current_item_owner_context(row, item_side);
     let side_copy = get_trade_history_side_copy(item_side);
@@ -22860,7 +22887,7 @@
       <div class="nte-history-head">
         <div>
           <div class="nte-history-title">${nte_history_esc(get_trade_history_panel_title(row, item_side))}</div>
-          <div class="nte-history-sub">${sub_text}</div>
+          ${sub_text ? `<div class="nte-history-sub">${sub_text}</div>` : ""}
         </div>
         ${render_trade_history_head_actions(mode, item_side)}
       </div>

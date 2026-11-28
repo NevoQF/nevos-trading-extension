@@ -2214,6 +2214,54 @@ function create_counter_trade_choice_mode_toggle(mode) {
 const trade_ads_verify_storage_key = "trade_ads_verify_ui";
 const trade_ads_config_storage_key = "trade_ads_config";
 
+// Trade Ad Posting builds ads for Rolimons and (Full only) RoUtility with one composer. Each site keeps its
+// own saved ad, schedule and history: RoUtility uses the same message names and storage keys with a
+// routility_ads_ prefix instead of trade_ads_.
+function trade_ads_site() {
+  if (typeof nte_is_lite === "function" && nte_is_lite()) return "rolimons";
+  return globalThis.__nte_ads_site === "routility" ? "routility" : "rolimons";
+}
+
+function trade_ads_site_name(name) {
+  return trade_ads_site() === "routility" ? name.replace(/^trade_ads_/, "routility_ads_") : name;
+}
+
+function trade_ads_site_bar_html() {
+  if (typeof nte_is_lite === "function" && nte_is_lite()) return "";
+  let site = trade_ads_site();
+  let pick = (id, label) =>
+    `<button type="button" class="ta-site-pick${site === id ? " is-active" : ""}" data-ads-site-pick="${id}" role="tab" aria-selected="${site === id}">${label}</button>`;
+  return `<div class="ta-site-bar" role="tablist" aria-label="Trade ad sites">${pick("rolimons", "Rolimons")}${pick("routility", "RoUtility")}</div>`;
+}
+
+function trade_ads_bind_site_bar(scope) {
+  scope?.querySelectorAll("[data-ads-site-pick]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      if (btn.classList.contains("is-active")) return;
+      globalThis.__nte_ads_site = btn.dataset.adsSitePick === "routility" ? "routility" : "rolimons";
+      void render_trade_ads_tab();
+    }),
+  );
+}
+
+// RoUtility needs the user's own RoUtility sign-in before its composer shows.
+function render_routility_signin(panel, status) {
+  let unknown = status?.routility && status.routility.checked === false;
+  panel.innerHTML = `
+    ${trade_ads_site_bar_html()}
+    <div class="ta-card ta-routility-signin-card">
+      <div class="ta-card-title">${unknown ? "Couldn't reach RoUtility" : "Sign in on RoUtility"}</div>
+      <div class="ta-card-sub">${unknown ? "RoUtility didn't answer. Try again in a moment." : "Ads post from your own RoUtility account. Sign in once with Roblox, then come back here."}</div>
+      ${unknown ? "" : '<button type="button" class="ta-btn ta-btn-primary" id="ta-routility-signin">Sign in with Roblox</button>'}
+      <button type="button" class="ta-btn ta-btn-secondary" id="ta-routility-recheck">${unknown ? "Try again" : "I've signed in"}</button>
+    </div>`;
+  trade_ads_bind_site_bar(panel);
+  panel.querySelector("#ta-routility-signin")?.addEventListener("click", () =>
+    chrome.runtime.sendMessage({ type: "routility_ads_open_signin" }),
+  );
+  panel.querySelector("#ta-routility-recheck").addEventListener("click", () => void render_trade_ads_tab());
+}
+
 const trade_ads_thumb_placeholder_src =
   "data:image/svg+xml," +
   encodeURIComponent(
@@ -2478,17 +2526,19 @@ function format_trade_ad_countdown(ms_remaining) {
 // Every config write goes through one chain so concurrent saves can't overwrite each other.
 let trade_ads_save_chain = Promise.resolve();
 function trade_ads_save_merged_config(patch) {
+  let site = trade_ads_site();
   let run = trade_ads_save_chain.then(() =>
-    trade_ads_save_merged_config_now(patch),
+    trade_ads_save_merged_config_now(patch, site),
   );
   trade_ads_save_chain = run.catch(() => {});
   return run;
 }
 
-async function trade_ads_save_merged_config_now(patch) {
+async function trade_ads_save_merged_config_now(patch, site = trade_ads_site()) {
+  let site_name = (name) => (site === "routility" ? name.replace(/^trade_ads_/, "routility_ads_") : name);
   let prev =
-    (await get_storage([trade_ads_config_storage_key]))[
-      trade_ads_config_storage_key
+    (await get_storage([site_name(trade_ads_config_storage_key)]))[
+      site_name(trade_ads_config_storage_key)
     ] || {};
   let next = { ...trade_ads_default_local_config(), ...prev, ...patch };
   delete next.auto_post;
@@ -2516,7 +2566,7 @@ async function trade_ads_save_merged_config_now(patch) {
   );
   await new Promise((resolve) => {
     chrome.runtime.sendMessage(
-      { type: "trade_ads_save_config", config: next },
+      { type: site_name("trade_ads_save_config"), config: next },
       () => {
         chrome.runtime.lastError;
         resolve();
@@ -2528,7 +2578,7 @@ async function trade_ads_save_merged_config_now(patch) {
 
 async function trade_ads_fetch_status_light_from_bg() {
   return new Promise((resolve) => {
-    chrome.runtime.sendMessage({ type: "trade_ads_get_status" }, (r) => {
+    chrome.runtime.sendMessage({ type: trade_ads_site_name("trade_ads_get_status") }, (r) => {
       chrome.runtime.lastError;
       resolve(r && typeof r === "object" ? r : null);
     });
@@ -3184,7 +3234,7 @@ function trade_ads_ensure_category_layout(layout_root, active_category) {
     <div class="ta-category-bar" role="tablist" aria-label="Ads sections">
       <button type="button" class="ta-category-pick is-active" data-ta-category="posting" role="tab" aria-selected="true" aria-controls="ta-posting-panel">
         <span class="ta-category-pick-label">Trade Ad Posting</span>
-        <span class="ta-category-pick-note">Post Rolimons trade ads</span>
+        <span class="ta-category-pick-note">${typeof nte_is_lite === "function" && nte_is_lite() ? "Post Rolimons trade ads" : "Post Rolimons and RoUtility ads"}</span>
       </button>
       <button type="button" class="ta-category-pick" data-ta-category="notifs" role="tab" aria-selected="false" aria-controls="ta-notifs-panel">
         <span class="ta-category-pick-label">Trade Ad Notifications</span>
@@ -3422,6 +3472,7 @@ async function render_trade_ads_composer(root, status) {
           ? `https://www.rolimons.com/playertrades/${encodeURIComponent(String(p.player_id))}`
           : "https://www.rolimons.com/tradeads";
         let time = escape_html(format_relative_time(Number(p.at)));
+        let view_html = trade_ads_site() === "routility" ? "" : `<a href="${url}" target="_blank" rel="noopener noreferrer" class="ta-recent-link">View</a>`;
         let offers = Array.isArray(p.offers) ? p.offers : [];
         let requests = Array.isArray(p.requests) ? p.requests : [];
         function thumb_tag(it) {
@@ -3446,9 +3497,9 @@ async function render_trade_ads_composer(root, status) {
           (p.offer_count != null || p.request_count != null)
         ) {
           let line = `${p.offer_count || 0} offer · ${p.request_count || 0} request`;
-          return `<div class="ta-recent-item"><div class="ta-recent-top"><span class="ta-recent-meta">${time}</span><a href="${url}" target="_blank" rel="noopener noreferrer" class="ta-recent-link">View</a></div><div class="ta-recent-side" style="justify-content:center;padding:4px 0"><span class="ta-recent-no-items">${escape_html(line)}</span></div></div>`;
+          return `<div class="ta-recent-item"><div class="ta-recent-top"><span class="ta-recent-meta">${time}</span>${view_html}</div><div class="ta-recent-side" style="justify-content:center;padding:4px 0"><span class="ta-recent-no-items">${escape_html(line)}</span></div></div>`;
         }
-        return `<div class="ta-recent-item"><div class="ta-recent-top"><span class="ta-recent-meta">${time}</span><a href="${url}" target="_blank" rel="noopener noreferrer" class="ta-recent-link">View</a></div>${side_html("Offered", offers, p.offer_count)}${side_html("Requested", requests, p.request_count)}</div>`;
+        return `<div class="ta-recent-item"><div class="ta-recent-top"><span class="ta-recent-meta">${time}</span>${view_html}</div>${side_html("Offered", offers, p.offer_count)}${side_html("Requested", requests, p.request_count)}</div>`;
       })
       .join("");
   } else {
@@ -3489,13 +3540,13 @@ async function render_trade_ads_composer(root, status) {
     })
     .join("");
   let presets_html = `
-    <div class="ta-presets${cfg.preset_rotation_enabled ? " is-live" : ""}">
+    <div class="ta-card ta-presets-card ta-presets${cfg.preset_rotation_enabled ? " is-live" : ""}">
       <div class="ta-presets-head">
         <div>
-          <div class="ta-presets-title">Auto ad presets</div>
-          <div class="ta-presets-sub">${filled_preset_count ? `${filled_preset_count}/4 saved · ` : ""}Save ad presets.</div>
+          <div class="ta-presets-title">${trade_ads_site() === "routility" ? "Ad presets" : "Auto ad presets"}</div>
+          <div class="ta-presets-sub">${filled_preset_count ? `${filled_preset_count} of 4 saved` : "Save this ad to a slot to reuse it."}${cfg.preset_rotation_enabled ? " · Rotating" : ""}</div>
         </div>
-        <label class="ta-preset-rotate-wrap" title="Rotate through saved presets">
+        <label class="ta-preset-rotate-wrap" title="Rotate through saved presets"${trade_ads_site() === "routility" ? " hidden" : ""}>
           <span class="ta-switch">
             <input type="checkbox" id="ta-preset-rotate" aria-label="Rotate through saved presets" ${cfg.preset_rotation_enabled ? "checked" : ""} />
             <span class="ta-switch-knob" aria-hidden="true"></span>
@@ -3511,24 +3562,28 @@ async function render_trade_ads_composer(root, status) {
     </div>
   `;
 
+  let on_routility = trade_ads_site() === "routility";
   panel.innerHTML = `
+    ${trade_ads_site_bar_html()}
     <div class="ta-card">
       <div class="ta-card-head">
         <div>
           <div class="ta-card-title">Ad preview</div>
-          <div class="ta-card-sub">Tap a square to fill slots, or randomize them.</div>
+          <div class="ta-card-sub">${on_routility ? "Tap a slot to pick an item. This ad is separate from your Rolimons one." : "Tap a slot to pick an item."}</div>
         </div>
+        ${on_routility ? '<button type="button" class="ta-copy-roli" id="ta-copy-roli" title="Use the items and options from your Rolimons ad">Copy Rolimons ad</button>' : ""}
       </div>
       ${rows}
-      ${presets_html}
-      <div class="ta-divider"></div>
-      <div class="ta-row">
-        <label class="ta-toggle-pill"><input type="checkbox" id="ta-offer-random" ${cfg.offer_random ? "checked" : ""}/> Randomize offers each ad</label>
+    </div>
+
+    <div class="ta-card ta-options-card">
+      <div class="ta-card-title">Ad options</div>
+      <div class="ta-option-list">
+        <label class="ta-option-row"><span>Randomize offers each ad</span><span class="ta-switch"><input type="checkbox" id="ta-offer-random" ${cfg.offer_random ? "checked" : ""}/><span class="ta-switch-knob" aria-hidden="true"></span></span></label>
+        <label class="ta-option-row"><span>Randomize requests each ad</span><span class="ta-switch"><input type="checkbox" id="ta-req-random" ${cfg.request_random ? "checked" : ""}/><span class="ta-switch-knob" aria-hidden="true"></span></span></label>
+        <label class="ta-option-row"${trade_ads_site() === "routility" ? " hidden" : ""}><span>Notify me when an ad posts</span><span class="ta-switch"><input type="checkbox" id="ta-notify-post" ${cfg.notify_on_post !== false ? "checked" : ""}/><span class="ta-switch-knob" aria-hidden="true"></span></span></label>
       </div>
-      <div class="ta-row">
-        <label class="ta-toggle-pill"><input type="checkbox" id="ta-req-random" ${cfg.request_random ? "checked" : ""}/> Randomize requests each ad</label>
-      </div>
-      <div class="ta-row">
+      <div class="ta-row ta-option-fields">
         <label class="ta-field">
           <span>Min demand (random)</span>
           <select id="ta-demand">
@@ -3544,16 +3599,22 @@ async function render_trade_ads_composer(root, status) {
           <input type="number" id="ta-robux" min="0" step="1" value="${Number(cfg.offer_robux) || 0}" />
         </label>
       </div>
-      <div class="ta-row">
-        <label class="ta-toggle-pill"><input type="checkbox" id="ta-notify-post" ${cfg.notify_on_post !== false ? "checked" : ""}/> Browser notification when a trade ad posts</label>
-      </div>
     </div>
 
-    <div class="ta-schedule-card ${cfg.posting_paused ? "is-paused" : "is-live"}">
+    ${presets_html}
+
+    <div class="ta-card ta-schedule-card ${cfg.posting_paused ? "is-paused" : "is-live"}">
       <div class="ta-schedule-top">
         <div class="ta-schedule-copy">
-          <div class="ta-schedule-status-label" id="ta-schedule-status-text">Automatic posting (${cfg.posting_paused ? "off" : "on"})</div>
-          <p class="ta-schedule-next" id="ta-next-run" aria-live="polite"></p>
+          <div class="ta-schedule-status-label" id="ta-schedule-status-text">${cfg.posting_paused ? "Automatic posting is off" : "Automatic posting is on"}</div>
+          <div class="ta-schedule-meta">
+            <span class="ta-schedule-next" id="ta-next-run" aria-live="polite"></span>
+            <span class="ta-schedule-last" id="ta-last-post-at"${!last_auto ? ' style="display:none"' : ""}>${
+              last_auto
+                ? `Last post: ${escape_html(format_relative_time(Number(last_auto)))}`
+                : ""
+            }</span>
+          </div>
         </div>
         <label class="ta-schedule-switch-wrap" title="Turn automatic posting on or off">
           <span class="ta-switch">
@@ -3566,33 +3627,49 @@ async function render_trade_ads_composer(root, status) {
       <div class="ta-stepper-block">
         <div class="ta-stepper-label-row">
           <span class="ta-stepper-title">Minutes between posts</span>
+          <span class="ta-caption-duration" id="ta-interval-human-text">${escape_html(format_trade_ads_duration(cfg.auto_interval_minutes))}</span>
         </div>
-        <div class="ta-interval-bar">
-          <button type="button" class="ta-interval-bar-btn" id="ta-min-interval" aria-label="Subtract one minute">−</button>
-          <input type="number" class="ta-interval-bar-input" id="ta-interval-val" min="15" max="43200" value="${cfg.auto_interval_minutes}" inputmode="numeric" aria-label="Minutes between posts (editable)" />
-          <button type="button" class="ta-interval-bar-btn" id="ta-plus-interval" aria-label="Add one minute">+</button>
+        <div class="ta-interval-row">
+          <div class="ta-interval-bar">
+            <button type="button" class="ta-interval-bar-btn" id="ta-min-interval" aria-label="Subtract one minute">−</button>
+            <input type="number" class="ta-interval-bar-input" id="ta-interval-val" min="15" max="43200" value="${cfg.auto_interval_minutes}" inputmode="numeric" aria-label="Minutes between posts (editable)" />
+            <button type="button" class="ta-interval-bar-btn" id="ta-plus-interval" aria-label="Add one minute">+</button>
+          </div>
+          <button type="button" class="ta-btn ta-btn-secondary ta-post-now-btn" id="ta-post-now">Post now</button>
         </div>
-        <div class="ta-interval-caption" id="ta-interval-human"><button type="button" class="ta-caption-post-btn" id="ta-post-now">Post now</button><span class="ta-caption-duration" id="ta-interval-human-text">${escape_html(format_trade_ads_duration(cfg.auto_interval_minutes))}</span><span class="ta-caption-post-btn ta-caption-spacer" aria-hidden="true" style="visibility:hidden;pointer-events:none;">Post now</span></div>
       </div>
+      <div class="ta-status-line" id="ta-post-status"></div>
+      ${
+        last_err
+          ? `<div class="ta-status-line ta-err" id="ta-auto-post-err">Auto-post: ${escape_html(String(last_err).slice(0, 200))}</div>`
+          : ""
+      }
     </div>
 
     ${recent_posts_html}
 
-    <div class="ta-row ta-final-actions" style="margin-top:14px">
-      <button type="button" class="ta-btn ta-btn-ghost" id="ta-disconnect">Disconnect Rolimons</button>
+    <div class="ta-final-actions">
+      ${
+        on_routility
+          ? `<span class="ta-routility-who">${status.routility?.name ? `Posting as ${escape_html(status.routility.name)}` : "Signed in on RoUtility"}</span><button type="button" class="ta-btn ta-btn-ghost ta-disconnect-btn" id="ta-routility-open">Open my RoUtility ads</button>`
+          : '<button type="button" class="ta-btn ta-btn-ghost ta-disconnect-btn" id="ta-disconnect">Disconnect Rolimons</button>'
+      }
     </div>
-    <div class="ta-status-line" id="ta-post-status"></div>
-    ${
-      last_err
-        ? `<div class="ta-status-line ta-err" id="ta-auto-post-err">Auto-post: ${escape_html(String(last_err).slice(0, 200))}</div>`
-        : ""
-    }
-    <div class="ta-status-line" id="ta-last-post-at"${!last_auto ? ' style="display:none"' : ""}>${
-      last_auto
-        ? `Last post: ${escape_html(format_relative_time(Number(last_auto)))}`
-        : ""
-    }</div>
   `;
+
+  trade_ads_bind_site_bar(panel);
+  panel.querySelector("#ta-routility-open")?.addEventListener("click", () =>
+    chrome.runtime.sendMessage({ type: "routility_ads_open_mine" }),
+  );
+  panel.querySelector("#ta-copy-roli")?.addEventListener("click", async () => {
+    let roli = (await get_storage([trade_ads_config_storage_key]))[trade_ads_config_storage_key] || {};
+    let copy = {};
+    for (let k of ["offer_slots", "request_slots", "offer_random", "request_random", "request_demand_min", "offer_robux"])
+      if (roli[k] !== undefined) copy[k] = roli[k];
+    await trade_ads_save_merged_config(copy);
+    let fresh = await trade_ads_fetch_status_from_bg();
+    if (fresh?.verified) await render_trade_ads_composer(root, fresh);
+  });
 
   panel
     .querySelectorAll('.ta-slot[role="button"]')
@@ -3917,7 +3994,7 @@ async function render_trade_ads_composer(root, status) {
             note.className = "option-note-text";
             note.setAttribute("role", "status");
             note.textContent = await notifications_failure_text();
-            e.target.closest(".ta-row")?.append(note);
+            e.target.closest(".ta-option-row")?.insertAdjacentElement("afterend", note);
           }
           return;
         }
@@ -3950,7 +4027,7 @@ async function render_trade_ads_composer(root, status) {
         el.textContent = format_trade_ad_countdown(due - Date.now());
         return;
       }
-      chrome.alarms.get(trade_ads_alarm_name_popup, (a) => {
+      chrome.alarms.get(trade_ads_site() === "routility" ? "routilityAdsAutoPost" : trade_ads_alarm_name_popup, (a) => {
         if (chrome.runtime.lastError || !a?.scheduledTime) {
           el.textContent = "";
           return;
@@ -3979,8 +4056,8 @@ async function render_trade_ads_composer(root, status) {
     let status_lbl = panel.querySelector("#ta-schedule-status-text");
     if (status_lbl)
       status_lbl.textContent = paused
-        ? "Automatic posting (off)"
-        : "Automatic posting (on)";
+        ? "Automatic posting is off"
+        : "Automatic posting is on";
     let sw = panel.querySelector("#ta-schedule-live");
     if (sw) sw.checked = !paused;
     let v = panel.querySelector("#ta-interval-val");
@@ -4073,9 +4150,9 @@ async function render_trade_ads_composer(root, status) {
     btn.disabled = true;
     line.textContent = "Posting…";
     line.className = "ta-status-line";
-    if (cfg.notify_on_post !== false) await maybe_request_notifications();
+    if (cfg.notify_on_post !== false && trade_ads_site() !== "routility") await maybe_request_notifications();
     let res = await new Promise((resolve) =>
-      chrome.runtime.sendMessage({ type: "trade_ads_post" }, resolve),
+      chrome.runtime.sendMessage({ type: trade_ads_site_name("trade_ads_post") }, resolve),
     );
     btn.disabled = false;
     if (res?.ok) {
@@ -4089,7 +4166,10 @@ async function render_trade_ads_composer(root, status) {
       }
       requestAnimationFrame(() => {
         let line2 = panel.querySelector("#ta-post-status");
-        if (line2) {
+        if (line2 && trade_ads_site() === "routility") {
+          line2.textContent = "Posted to RoUtility.";
+          line2.className = "ta-status-line ta-ok";
+        } else if (line2) {
           line2.innerHTML = `Posted. <a href="${url}" target="_blank" rel="noopener noreferrer">View trade ad</a>`;
           line2.className = "ta-status-line ta-ok";
         }
@@ -4100,7 +4180,8 @@ async function render_trade_ads_composer(root, status) {
     }
   });
 
-  panel.querySelector("#ta-disconnect").addEventListener("click", async (e) => {
+  // RoUtility has no Disconnect button (sign-out happens on routility's own site).
+  panel.querySelector("#ta-disconnect")?.addEventListener("click", async (e) => {
     let btn = e.currentTarget;
     if (btn.dataset.confirm !== "1") {
       btn.dataset.confirm = "1";
@@ -4148,8 +4229,10 @@ async function render_trade_ads_composer(root, status) {
     }
     function nte_trade_ads_storage_sync(changes, area) {
       if (area !== "local") return;
-      if (changes.trade_ads_last_auto_error) {
-        let nv = changes.trade_ads_last_auto_error.newValue;
+      // Same keys for both sites, with RoUtility's prefix when its composer is open.
+      let key = (name) => changes[trade_ads_site_name(name)];
+      if (key("trade_ads_last_auto_error")) {
+        let nv = key("trade_ads_last_auto_error").newValue;
         let err_el = document.getElementById("ta-auto-post-err");
         if (nv == null || nv === "") err_el?.remove();
         else {
@@ -4163,21 +4246,21 @@ async function render_trade_ads_composer(root, status) {
           err_el.textContent = `Auto-post: ${String(nv).slice(0, 200)}`;
         }
       }
-      if (changes.trade_ads_last_auto_post_at?.newValue) {
+      if (key("trade_ads_last_auto_post_at")?.newValue) {
         let lp = document.getElementById("ta-last-post-at");
-        let at = changes.trade_ads_last_auto_post_at.newValue;
+        let at = key("trade_ads_last_auto_post_at").newValue;
         if (lp && at) {
           lp.style.display = "";
           lp.textContent = `Last post: ${format_relative_time(Number(at))}`;
         }
       }
       if (
-        changes.trade_ads_last_auto_post_at ||
-        changes[trade_ads_config_storage_key] ||
-        changes.trade_ads_schedule_anchor_at ||
-        changes.trade_ads_auto_retry_after
+        key("trade_ads_last_auto_post_at") ||
+        key(trade_ads_config_storage_key) ||
+        key("trade_ads_schedule_anchor_at") ||
+        key("trade_ads_auto_retry_after")
       ) {
-        chrome.runtime.sendMessage({ type: "trade_ads_get_next_due" }, (r) => {
+        chrome.runtime.sendMessage({ type: trade_ads_site_name("trade_ads_get_next_due") }, (r) => {
           if (chrome.runtime.lastError) return;
           if (
             r &&
@@ -4351,7 +4434,7 @@ async function render_trade_ads_tab() {
   });
 
   let status = await new Promise((resolve) =>
-    chrome.runtime.sendMessage({ type: "trade_ads_get_status" }, resolve),
+    chrome.runtime.sendMessage({ type: trade_ads_site_name("trade_ads_get_status") }, resolve),
   );
   if (run !== trade_ads_render_run) return;
 
@@ -4376,6 +4459,11 @@ async function render_trade_ads_tab() {
     await render_trade_ads_composer(layout_root, status);
     return;
   }
+  if (trade_ads_site() === "routility") {
+    let panel = layout_root.querySelector("#ta-posting-inner");
+    if (panel) render_routility_signin(panel, status);
+    return;
+  }
 
   let vu =
     (await get_storage([trade_ads_verify_storage_key]))[
@@ -4385,6 +4473,12 @@ async function render_trade_ads_tab() {
   // A "loading" step persisted by an older build must not trigger a verify on its own.
   if (vu.step === "loading") vu = { ...vu, step: "idle" };
   await render_trade_ads_verify_flow(layout_root, status, vu);
+  // The site switch stays reachable while Rolimons isn't connected yet.
+  let verify_panel = layout_root.querySelector("#ta-posting-inner");
+  if (verify_panel && !verify_panel.querySelector(".ta-site-bar")) {
+    verify_panel.insertAdjacentHTML("afterbegin", trade_ads_site_bar_html());
+    trade_ads_bind_site_bar(verify_panel);
+  }
 }
 
 async function refresh_all_panels() {
@@ -6135,6 +6229,7 @@ function get_settings_backup_keys() {
     rolimons_profile_theme_enabled_key,
     rolimons_profile_theme_key,
     trade_ads_config_storage_key,
+    "routility_ads_config",
     trade_ads_verify_storage_key,
     nte_discord_banner_dismissed_key,
     nte_rate_banner_dismissed_key,
@@ -6225,6 +6320,66 @@ function set_settings_status(message, kind = "") {
   status.classList.toggle("is-error", kind === "error");
 }
 
+// The 2FA autofill secret travels in the backup as stored: plain, or the encrypted blob
+// (which still needs its lock password after import).
+async function get_totp_backup() {
+  let snap = await get_storage([
+    ROBLOX_TOTP_ENABLED_KEY,
+    ROBLOX_TOTP_SECRET_KEY,
+    ROBLOX_TOTP_MODE_KEY,
+    ROBLOX_TOTP_ENC_KEY,
+  ]);
+  let enabled = snap[ROBLOX_TOTP_ENABLED_KEY] === true;
+  if (totp_snapshot_is_encrypted(snap) && snap[ROBLOX_TOTP_ENC_KEY])
+    return {
+      [ROBLOX_TOTP_ENABLED_KEY]: enabled,
+      [ROBLOX_TOTP_MODE_KEY]: "encrypted",
+      [ROBLOX_TOTP_ENC_KEY]: snap[ROBLOX_TOTP_ENC_KEY],
+    };
+  let secret = String(snap[ROBLOX_TOTP_SECRET_KEY] || "").trim();
+  if (secret)
+    return {
+      [ROBLOX_TOTP_ENABLED_KEY]: enabled,
+      [ROBLOX_TOTP_SECRET_KEY]: secret,
+    };
+  return null;
+}
+
+// Returns a storage patch for a valid 2FA entry in an imported file, or null.
+function get_imported_totp_patch(raw) {
+  let enabled = raw[ROBLOX_TOTP_ENABLED_KEY] === true;
+  let blob = raw[ROBLOX_TOTP_ENC_KEY];
+  if (
+    blob &&
+    typeof blob === "object" &&
+    blob.v === ROBLOX_TOTP_ENC_VERSION &&
+    [blob.saltB64, blob.ivB64, blob.ctB64].every(
+      (part) => typeof part === "string" && /^[A-Za-z0-9+/=]{4,4096}$/.test(part),
+    )
+  )
+    return {
+      [ROBLOX_TOTP_ENABLED_KEY]: enabled,
+      [ROBLOX_TOTP_MODE_KEY]: "encrypted",
+      [ROBLOX_TOTP_ENC_KEY]: {
+        v: blob.v,
+        saltB64: blob.saltB64,
+        ivB64: blob.ivB64,
+        ctB64: blob.ctB64,
+      },
+      [ROBLOX_TOTP_SECRET_KEY]: "",
+    };
+  let secret =
+    typeof raw[ROBLOX_TOTP_SECRET_KEY] === "string"
+      ? raw[ROBLOX_TOTP_SECRET_KEY].trim()
+      : "";
+  if (secret && secret.length <= 256 && /^[A-Za-z2-7=\s-]+$/.test(secret))
+    return {
+      [ROBLOX_TOTP_ENABLED_KEY]: enabled,
+      [ROBLOX_TOTP_SECRET_KEY]: secret,
+    };
+  return null;
+}
+
 async function export_settings_backup() {
   let keys = get_settings_backup_keys();
   let saved = await get_storage(keys);
@@ -6234,12 +6389,13 @@ async function export_settings_backup() {
     if (saved[key] !== undefined) settings[key] = saved[key];
     else if (defaults[key] !== undefined) settings[key] = defaults[key];
   }
+  let totp = await get_totp_backup();
+  if (totp) Object.assign(settings, totp);
   let payload = {
     type: "nevos-trading-extension-settings",
     version: 1,
     exportedAt: new Date().toISOString(),
     extensionVersion: chrome.runtime.getManifest().version,
-    excludes: ["roblox_totp_secret_b32", "roblox_totp_encrypted_blob"],
     settings,
   };
   let blob = new Blob([JSON.stringify(payload, null, 2)], {
@@ -6254,7 +6410,14 @@ async function export_settings_backup() {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  set_settings_status("Settings exported. TOTP secrets are not included.", "ok");
+  set_settings_status(
+    !totp
+      ? "Settings exported."
+      : totp[ROBLOX_TOTP_MODE_KEY] === "encrypted"
+        ? "Settings exported with your locked 2FA secret. Importing it needs your lock password."
+        : "Settings exported with your 2FA secret. Keep the file private: anyone with it can make your 2FA codes.",
+    "ok",
+  );
 }
 
 // Tells open Roblox/Rolimons tabs which settings changed after an import or reset.
@@ -6314,13 +6477,23 @@ async function import_settings_backup(file) {
     if (!allowed.has(key)) continue;
     patch[key] = normalize_imported_setting(key, value);
   }
-  if (!Object.keys(patch).length) throw new Error("No importable settings found.");
+  let totp_patch = get_imported_totp_patch(raw_settings);
+  if (!Object.keys(patch).length && !totp_patch)
+    throw new Error("No importable settings found.");
 
   await set_storage(patch);
+  if (totp_patch) {
+    await set_storage(totp_patch);
+    // A plain secret replaces any locked one, the same way saving it by hand does.
+    if (!totp_patch[ROBLOX_TOTP_MODE_KEY])
+      await new Promise((resolve) =>
+        chrome.storage.local.remove([ROBLOX_TOTP_ENC_KEY, ROBLOX_TOTP_MODE_KEY], resolve),
+      );
+  }
   apply_popup_theme(patch[popup_theme_storage_key]);
   await refresh_all_panels();
   notify_tabs_of_settings_patch(patch);
-  set_settings_status("Settings imported.", "ok");
+  set_settings_status(totp_patch ? "Settings and 2FA secret imported." : "Settings imported.", "ok");
 }
 
 function init_settings_import_export() {
@@ -8313,20 +8486,20 @@ async function render_mass_send_panel(root) {
 
   if (run !== ms_render_run) return;
   root.innerHTML = `
-    <p class="ta-lede">Send the same offer to recent owners of your requested items. Runs in the background even if you close the settings.</p>
     <div class="ta-card">
       <div class="ta-card-head">
         <div>
           <div class="ta-card-title">Mass send preview</div>
-          <div class="ta-card-sub">Tap a square to fill offer and request slots.</div>
+          <div class="ta-card-sub">Sends this offer to recent owners of the items you request. Keeps running after you close the settings.</div>
         </div>
       </div>
       ${rows}
-      <div class="ta-presets">
+    </div>
+    <div class="ta-card ta-presets-card ta-presets">
         <div class="ta-presets-head">
           <div>
             <div class="ta-presets-title">Mass send presets</div>
-            <div class="ta-presets-sub">${filled_preset_count ? `${filled_preset_count}/4 saved · ` : ""}Separate from Trade Ads.</div>
+            <div class="ta-presets-sub">${filled_preset_count ? `${filled_preset_count} of 4 saved · ` : ""}Separate from Trade Ads.</div>
           </div>
         </div>
         <div class="ta-preset-strip">${preset_chips}</div>
@@ -8335,8 +8508,8 @@ async function render_mass_send_panel(root) {
           <button type="button" class="ta-btn ta-btn-ghost" id="ms-preset-load" ${cfg.presets[selected_preset] ? "" : "disabled"}>Load</button>
           <button type="button" class="ta-btn ta-btn-ghost" id="ms-preset-clear" ${cfg.presets[selected_preset] ? "" : "disabled"}>Clear</button>
         </div>
-      </div>
-      <div class="ta-divider"></div>
+    </div>
+    <div class="ta-card ms-run-card">
       <div class="ms-config${cfg.config_open ? " is-open" : ""}">
         <button type="button" class="ms-config-toggle" id="ms-config-toggle" aria-expanded="${cfg.config_open ? "true" : "false"}" aria-controls="ms-config-body">
           <span class="ms-config-toggle-copy">
