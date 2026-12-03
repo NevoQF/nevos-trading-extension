@@ -18,6 +18,8 @@
   const TIER_RETRY_BASE_MS = 3000;
   const TIER_SKIP_RETRY_MS = 5 * 60 * 1000;
   const TIER_SLOW_RETRY_MS = 3 * 60 * 1000;
+  // New ads trickle in every second: wait between lookups so they go out in batches.
+  const TIER_MIN_GAP_MS = 3000;
 
   function send_message(msg) {
     return new Promise((resolve) => {
@@ -157,6 +159,7 @@
     if (!ids.length) return paint();
     ids = ids.slice(0, 30);
     ids.forEach((id) => pending.add(id));
+    tier_retry_at = Date.now() + TIER_MIN_GAP_MS;
     let res = await send_message({ type: "getPlayerAdTiers", ids });
     let players = res?.players || {};
     // ok with nothing usable is a decoy/non-2xx answer: count it as a failure.
@@ -179,15 +182,18 @@
       pending.delete(id);
       if (res?.values?.[id] != null && Number.isFinite(Number(res.values[id]))) player_values[id] = Number(res.values[id]);
       if (id in players) tiers[id] = players[id];
-      else if (usable) {
+      else if (usable && !res.partial) {
         // Skipped by the server: hide it and don't re-ask every second.
         tiers[id] = null;
         tier_skip_until[id] = Date.now() + TIER_SKIP_RETRY_MS;
       }
     }
     paint();
-    // The server answers a capped batch; ask again for the rest.
-    if (usable) schedule();
+    // The server answers a capped batch; ask again for the rest after the gap.
+    if (usable) {
+      clearTimeout(tier_retry_timer);
+      tier_retry_timer = setTimeout(schedule, Math.max(0, tier_retry_at - Date.now()) + 50);
+    }
   }
 
   // Rolimons rewrites ad headers every second ("x seconds ago"), so throttle

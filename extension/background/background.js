@@ -2654,21 +2654,52 @@ async function fetch_player_proofs(name) {
   );
 }
 
+const player_ad_tiers_cache_ttl_ms = 30 * 60 * 1000;
+const player_ad_tiers_cache_max_entries = 2000;
+let player_ad_tiers_cache = new Map();
+
 // Trade-ad count tier per player (0/10/100/1000/10000) from RoliBadges, plus inventory value.
 async function fetch_player_ad_tiers(ids) {
   let list = [...new Set((ids || []).map(String))]
     .filter((id) => /^\d+$/.test(id))
     .slice(0, 30);
-  if (!list.length) return { players: {}, values: {} };
-  let res = await fetch_with_timeout(`${player_ad_tiers_api_url}?ids=${list.join(",")}`, {
+  // Shared by every Rolimons tab, so reloads and repeat posters don't ask the server again.
+  let players = {};
+  let values = {};
+  let missing = [];
+  for (let id of list) {
+    let hit = get_trade_history_cached_value(player_ad_tiers_cache, id);
+    if (!hit) {
+      missing.push(id);
+      continue;
+    }
+    players[id] = hit.tier;
+    if (hit.value != null) values[id] = hit.value;
+  }
+  if (!missing.length) return { players, values };
+  let res = await fetch_with_timeout(`${player_ad_tiers_api_url}?ids=${missing.join(",")}`, {
     headers: nte_api_headers(),
     cache: "no-store",
-  });
-  if (!res.ok) return { players: {}, values: {} };
-  let body = await parse_json_response_safe(res, "Player ad tiers");
-  if (!body?.ok || is_nte_api_decoy_response(body)) return { players: {}, values: {} };
+  }).catch(() => null);
+  // partial: the cached players are good, the rest were not answered and should be asked again.
+  if (!res?.ok) return { players, values, partial: true };
+  let body = await parse_json_response_safe(res, "Player ad tiers").catch(() => null);
+  if (!body?.ok || is_nte_api_decoy_response(body)) return { players, values, partial: true };
   // values: Rolimons inventory value per player (same lookup as the tier).
-  return { players: body.players || {}, values: body.values || {} };
+  for (let [id, tier] of Object.entries(body.players || {})) {
+    players[id] = tier;
+    let value = body.values?.[id];
+    if (value != null) values[id] = value;
+    if (tier == null) continue;
+    set_trade_history_cached_value(
+      player_ad_tiers_cache,
+      id,
+      { tier, value },
+      player_ad_tiers_cache_ttl_ms,
+      player_ad_tiers_cache_max_entries,
+    );
+  }
+  return { players, values };
 }
 const item_proofs_cache_ttl_ms = 10 * 60 * 1000;
 const item_proofs_cache_max_entries = 256;
@@ -4994,7 +5025,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
 
   if (message?.type === "getPlayerAdTiers") {
     fetch_player_ad_tiers(message.ids)
-      .then(({ players, values }) => respond({ ok: true, players, values }))
+      .then((result) => respond({ ok: true, ...result }))
       .catch(() => respond({ ok: false, players: {}, values: {} }));
     return true;
   }

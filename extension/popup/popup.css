@@ -10892,3 +10892,113 @@ body.theme-retro .ta-site-pick.is-active {
 .ta-preset-rotate-wrap[hidden] {
   display: none;
 }
+
+/* Presets: the selected preset's items, offer -> request. */
+.ta-preset-preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 8px 0 2px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+}
+
+.ta-preset-preview.is-empty {
+  justify-content: center;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.ta-preset-side {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+}
+
+.ta-preset-side:last-child {
+  justify-content: flex-end;
+}
+
+.ta-preset-arrow {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.ta-preset-thumb {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  background: var(--bg-raised);
+  overflow: hidden;
+  font-size: 15px;
+}
+
+.ta-preset-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ta-preset-robux,
+.ta-preset-none {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+/* Select arrow 10px in from the edge (the browser's own sat on the far right). */
+.ta-field select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa0b4' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 14px;
+}
+
+/* RoUtility composer: ad comment. */
+.ta-note-field {
+  position: relative;
+  margin-top: 10px;
+}
+
+.ta-note-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 64px;
+  resize: vertical;
+  padding: 8px 10px 18px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.ta-note-field textarea:focus-visible {
+  outline: 2px solid var(--bg-toggle-on);
+  outline-offset: 1px;
+}
+
+.ta-note-count {
+  position: absolute;
+  right: 10px;
+  bottom: 6px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  pointer-events: none;
+}

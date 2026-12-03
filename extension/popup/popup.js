@@ -3529,6 +3529,25 @@ async function render_trade_ads_composer(root, status) {
 
   let selected_preset = cfg.preset_editor_index;
   let filled_preset_count = cfg.presets.filter(Boolean).length;
+  // What the selected preset holds, so its items show without loading it into the ad above.
+  function preset_preview_html(preset, index) {
+    if (!preset)
+      return `<div class="ta-preset-preview is-empty">Empty. Set up the ad above, then Save to slot ${index + 1}.</div>`;
+    let thumb = (id) =>
+      typeof id === "string" && id.startsWith("tag:")
+        ? `<span class="ta-preset-thumb is-tag" title="${escape_html(id.slice(4))} tag"><img src="https://www.rolimons.com/images/tradetag${escape_html(id.slice(4))}-420.png" alt="${escape_html(id.slice(4))}" decoding="async" /></span>`
+        : `<span class="ta-preset-thumb" title="${escape_html(slot_metrics[String(id)]?.name || `Item ${id}`)}"><img src="${escape_html(trade_ads_thumb_placeholder_src)}" alt="" data-thumb-aid="${Number(id)}" data-thumb-pending="1" decoding="async" /></span>`;
+    let side = (random, slots, label) =>
+      random
+        ? `<span class="ta-preset-thumb is-random" title="Random ${label} each post">🎲</span>`
+        : (slots || []).filter((x) => x != null).map(thumb).join("") || `<span class="ta-preset-none">No ${label}s</span>`;
+    let robux = Number(preset.offer_robux) > 0 ? `<span class="ta-preset-robux">+${escape_html(format_number(preset.offer_robux))} R$</span>` : "";
+    return `<div class="ta-preset-preview" aria-label="Items in ${escape_html(preset.name || `slot ${index + 1}`)}">
+      <span class="ta-preset-side">${side(preset.offer_random, preset.offer_slots, "offer")}${robux}</span>
+      <span class="ta-preset-arrow" aria-hidden="true">→</span>
+      <span class="ta-preset-side">${side(preset.request_random, preset.request_slots, "request")}</span>
+    </div>`;
+  }
   let preset_chips = cfg.presets
     .map((preset, index) => {
       let active = index === selected_preset;
@@ -3554,6 +3573,7 @@ async function render_trade_ads_composer(root, status) {
         </label>
       </div>
       <div class="ta-preset-strip">${preset_chips}</div>
+      ${preset_preview_html(cfg.presets[selected_preset], selected_preset)}
       <div class="ta-preset-actions">
         <button type="button" class="ta-btn ta-btn-secondary" id="ta-preset-save">Save to slot ${selected_preset + 1}</button>
         <button type="button" class="ta-btn ta-btn-ghost" id="ta-preset-load" ${cfg.presets[selected_preset] ? "" : "disabled"}>Load</button>
@@ -3599,6 +3619,15 @@ async function render_trade_ads_composer(root, status) {
           <input type="number" id="ta-robux" min="0" step="1" value="${Number(cfg.offer_robux) || 0}" />
         </label>
       </div>
+      ${
+        on_routility
+          ? `<label class="ta-field ta-note-field">
+        <span>Comment</span>
+        <textarea id="ta-ad-note" maxlength="400" rows="3" placeholder="Shown on your RoUtility ad, like what you're looking for or how to reach you.">${escape_html(String(cfg.note || ""))}</textarea>
+        <small class="ta-note-count" id="ta-ad-note-count">${String(cfg.note || "").length}/400</small>
+      </label>`
+          : ""
+      }
     </div>
 
     ${presets_html}
@@ -3695,6 +3724,11 @@ async function render_trade_ads_composer(root, status) {
     let clear_btn = panel.querySelector("#ta-preset-clear");
     if (load_btn) load_btn.disabled = !has_preset;
     if (clear_btn) clear_btn.disabled = !has_preset;
+    let preview = panel.querySelector(".ta-preset-preview");
+    if (preview) {
+      preview.outerHTML = preset_preview_html(cfg.presets[editor_index], editor_index);
+      void trade_ads_fill_thumbnails(panel.querySelector(".ta-presets-card"));
+    }
   }
 
   function sync_preset_rotate_ui(enabled) {
@@ -3962,6 +3996,21 @@ async function render_trade_ads_composer(root, status) {
   });
 
   // Saves in place so the field keeps focus; only the offer total label is refreshed.
+  // RoUtility comment: saved shortly after typing stops.
+  let note_el = panel.querySelector("#ta-ad-note");
+  if (note_el) {
+    let note_timer = 0;
+    note_el.addEventListener("input", () => {
+      let count = panel.querySelector("#ta-ad-note-count");
+      if (count) count.textContent = `${note_el.value.length}/400`;
+      clearTimeout(note_timer);
+      note_timer = setTimeout(() => {
+        cfg = { ...cfg, note: note_el.value };
+        void trade_ads_save_merged_config({ note: note_el.value });
+      }, 500);
+    });
+  }
+
   panel.querySelector("#ta-robux").addEventListener("change", async (e) => {
     let robux = ms_clamp_robux(e.target.value);
     e.target.value = String(robux);
@@ -6496,6 +6545,22 @@ async function import_settings_backup(file) {
   set_settings_status(totp_patch ? "Settings and 2FA secret imported." : "Settings imported.", "ok");
 }
 
+// The toolbar window closes as soon as a file picker opens, so imports move to a full tab first.
+async function open_import_in_tab(target) {
+  let in_tab = false;
+  try {
+    in_tab = !!(await chrome.tabs.getCurrent?.());
+  } catch {}
+  if (in_tab) return false;
+  try {
+    await chrome.tabs.create({ url: chrome.runtime.getURL(`popup/popup.html#${target}`) });
+  } catch {
+    return false;
+  }
+  window.close();
+  return true;
+}
+
 function init_settings_import_export() {
   let export_btn = document.getElementById("exportSettingsBtn");
   let import_btn = document.getElementById("importSettingsBtn");
@@ -6513,7 +6578,8 @@ function init_settings_import_export() {
     }
   });
 
-  import_btn.addEventListener("click", () => {
+  import_btn.addEventListener("click", async () => {
+    if (await open_import_in_tab("settings-import")) return;
     import_file.value = "";
     import_file.click();
   });
@@ -9022,9 +9088,15 @@ async function render_mass_send_panel(root) {
     );
   });
 
-  root.querySelector("#ms-block-import")?.addEventListener("click", () => {
+  root.querySelector("#ms-block-import")?.addEventListener("click", async () => {
+    if (await open_import_in_tab("mass-import")) return;
     root.querySelector("#ms-block-import-file")?.click();
   });
+  if (globalThis.__nte_import_hint === "mass") {
+    globalThis.__nte_import_hint = "";
+    set_blocklist_io_status("Click Import again to pick your file.");
+    root.querySelector("#ms-block-import")?.scrollIntoView({ block: "center" });
+  }
 
   root.querySelector("#ms-block-import-file")?.addEventListener("change", async (ev) => {
     let file_input = ev.target;
@@ -9310,7 +9382,36 @@ sync_mobile_popup_class();
 init_popup_theme_switcher();
 init_settings_import_export();
 ensure_options_search_bar();
-refresh_all_panels().then(() => maybe_focus_mass_send_2fa());
+refresh_all_panels().then(() => maybe_focus_mass_send_2fa()).then(open_import_from_hash);
+
+// Opened by open_import_in_tab: land on the import button with a short note.
+async function open_import_from_hash() {
+  let target = location.hash.slice(1);
+  if (target !== "settings-import" && target !== "mass-import") return;
+  history.replaceState(null, "", location.pathname);
+  if (target === "settings-import") {
+    document.querySelector('.tab[data-tab="about"]')?.click();
+    set_settings_status("Click Import again to pick your file.");
+    document.getElementById("importSettingsBtn")?.scrollIntoView({ block: "center" });
+    return;
+  }
+  // The import button sits inside Config → Block list; open both so it shows.
+  try {
+    await ms_save_config({ ...(await ms_load_config()), config_open: true, blocklist_open: true });
+  } catch {}
+  globalThis.__nte_actions_active_category = "mass";
+  globalThis.__nte_import_hint = "mass";
+  let tab = document.querySelector('.tab[data-tab="tradeactions"]');
+  if (tab && !tab.classList.contains("active")) {
+    tab.click();
+    return;
+  }
+  let actions_root = document.getElementById("trade-actions-root");
+  if (!actions_root) return;
+  actions_set_active_category(actions_root, "mass");
+  let ms_root = actions_root.querySelector("#actions-ms-root");
+  if (ms_root) void render_mass_send_panel(ms_root);
+}
 try {
   chrome.runtime.onMessage.addListener((message) => {
     if (message?.type === "ms_2fa_needed") void maybe_focus_mass_send_2fa();
