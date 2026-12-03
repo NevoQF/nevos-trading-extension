@@ -806,7 +806,24 @@ async function ms_fetch_outbound_user_ids() {
   return ids;
 }
 
+// Rolimons sometimes fails one lookup (about 1 in 20); a short wait usually fixes it.
+const ms_owners_retry_waits_ms = [4000, 10000];
+
 async function ms_fetch_owners(asset_ids) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await ms_fetch_owners_once(asset_ids);
+    } catch (err) {
+      let wait = ms_owners_retry_waits_ms[attempt];
+      if (!err?.retryable || wait == null || ms_abort) throw err;
+      ms_state.status = "Loading owners… (retrying)";
+      await ms_sleep(wait);
+      if (ms_abort) throw err;
+    }
+  }
+}
+
+async function ms_fetch_owners_once(asset_ids) {
   let res = await fetch_with_timeout(mass_send_owners_api_url, {
     method: "POST",
     headers:
@@ -824,7 +841,10 @@ async function ms_fetch_owners(asset_ids) {
   }, 180000).catch((err) => {
     // Unreachable (no status at all): same advice as a 502. A timeout keeps its own message.
     if (/abort|timed? ?out/i.test(String(err?.message || err))) throw err;
-    throw new Error("Our server seems to be down. Let Nevo know in the Discord server and try again later.");
+    throw Object.assign(
+      new Error("Our server seems to be down. Let Nevo know in the Discord server and try again later."),
+      { retryable: true },
+    );
   }); // server scrapes through proxies and retries
   let payload = await res.json().catch(() => null);
   if (
@@ -834,11 +854,17 @@ async function ms_fetch_owners(asset_ids) {
     (typeof is_nte_api_decoy_response === "function" &&
       is_nte_api_decoy_response(payload))
   ) {
-    throw new Error(
-      payload?.error ||
-        ([502, 503, 504, 520, 521, 522, 523, 524].includes(res.status)
-          ? `Our server seems to be down (error ${res.status}). Let Nevo know in the Discord server and try again later.`
-          : `Owners API returned ${res.status || 0}.`),
+    let server_error = [502, 503, 504, 520, 521, 522, 523, 524].includes(res.status);
+    // Our server's own 502 means Rolimons didn't answer; a bare 5xx means the server itself is unreachable.
+    throw Object.assign(
+      new Error(
+        payload?.error
+          ? `${payload.error} Try again in a minute.`
+          : server_error
+            ? `Our server seems to be down (error ${res.status}). Let Nevo know in the Discord server and try again later.`
+            : `Owners API returned ${res.status || 0}.`,
+      ),
+      { retryable: server_error },
     );
   }
   return payload.owners;
@@ -885,17 +911,23 @@ function ms_filter_owners_by_hours(owners, hours, self_id) {
   return out;
 }
 
-function ms_filter_owners_by_owned_days(candidates, max_owned_days) {
+// Rolimons stopped dating face owners, so an item whose newest date is this old has no usable recent dates.
+const ms_owned_dates_stale_days = 30;
+
+function ms_filter_owners_by_owned_days(candidates, max_owned_days, all_owners = candidates) {
   let days = ms_clamp_max_owned_days(max_owned_days);
   if (!(days > 0) || !Array.isArray(candidates) || !candidates.length) {
     return candidates || [];
   }
   let now = Math.floor(Date.now() / 1000);
   let max_age = days * 86400;
-  // Faces have Owned Since for most owners but not all; letting the rest through made the
-  // filter look broken. Only keep undated owners when the item has almost no dates at all.
+  // Undated owners are dropped when the item's dates are current. When most are undated, or the
+  // newest date is stale (faces), anyone who got the item lately is undated, so keep those.
   let dated = candidates.filter((row) => ms_parse_owned_since(row?.owned_since) != null).length;
-  let keep_undated = dated < candidates.length * 0.5;
+  let newest = 0;
+  for (let row of all_owners || []) newest = Math.max(newest, ms_parse_owned_since(row?.owned_since) || 0);
+  let keep_undated =
+    dated < candidates.length * 0.5 || now - newest > ms_owned_dates_stale_days * 86400;
   let out = [];
   for (let row of candidates) {
     let owned_since = ms_parse_owned_since(row?.owned_since);
@@ -2219,7 +2251,7 @@ async function ms_run(config) {
     let candidates = ms_filter_owners_by_hours(owners, hours, self_id);
     let online_hours = ms_clamp_hours(hours);
     note_pool(online_hours ? `online in the last ${online_hours}h` : "other users", candidates);
-    candidates = ms_filter_owners_by_owned_days(candidates, max_owned_days);
+    candidates = ms_filter_owners_by_owned_days(candidates, max_owned_days, owners);
     note_pool(`within max owned days`, candidates);
     candidates = ms_filter_blocked_users(candidates, blocked_users);
     note_pool("not blocked", candidates);

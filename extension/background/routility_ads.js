@@ -43,7 +43,10 @@ async function routility_ads_mine() {
 }
 
 // Same ad as Rolimons: limiteds by asset id, request tags, offered Robux. Max 4 per side.
-function routility_ads_body({ offer_ids, request_ids, request_tags, robux }) {
+// RoUtility cuts comments at 400 characters and replaces links itself.
+const routility_ads_note_max = 400;
+
+function routility_ads_body({ offer_ids, request_ids, request_tags, robux, note }) {
   let offering = (offer_ids || [])
     .slice(0, routility_ads_max_side)
     .map((id) => ({ asset_id: String(id) }));
@@ -57,7 +60,8 @@ function routility_ads_body({ offer_ids, request_ids, request_tags, robux }) {
   for (let id of request_ids || []) {
     if (looking_for.length < routility_ads_max_side) looking_for.push({ asset_id: String(id) });
   }
-  return { offering, looking_for, note: "", show_as: "roblox" };
+  let text = String(note || "").replace(/\s+/g, " ").trim().slice(0, routility_ads_note_max);
+  return { offering, looking_for, note: text, show_as: "roblox" };
 }
 
 async function routility_ads_create(body) {
@@ -204,6 +208,7 @@ async function routility_ads_post_now() {
       request_ids: ids.request,
       request_tags: body.request_tags,
       robux: body.offer_robux || 0,
+      note: config.note,
     });
     if (!status.ok) throw Object.assign(new Error(status.error), { signin: status.signin });
     if (config.request_random)
