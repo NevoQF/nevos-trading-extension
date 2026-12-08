@@ -304,6 +304,7 @@ async function routility_ads_status() {
   for (let preset of config.presets || []) {
     if (preset) slots.push(...(preset.offer_slots || []), ...(preset.request_slots || []));
   }
+  slots.push(...(Array.isArray(config.random_blocked_ids) ? config.random_blocked_ids : []));
   for (let slot of slots) {
     if (slot == null || !Number.isFinite(Number(slot))) continue;
     let row = get_rolimons_item(item_data, Number(slot));

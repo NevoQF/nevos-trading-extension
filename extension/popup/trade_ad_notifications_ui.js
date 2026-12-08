@@ -1086,6 +1086,13 @@
                 </span>
                 <input type="checkbox" id="ta-notif-settings-ignore-projecteds" ${ignore_projecteds ? "checked" : ""} />
               </label>
+              <label class="ta-notif-settings-toggle-row">
+                <span>
+                  <strong>Hide repeat ads</strong>
+                  <em>Show a trader's same ad once, not every repost</em>
+                </span>
+                <input type="checkbox" id="ta-notif-settings-hide-repeats" ${state?.hideRepeatAds === true ? "checked" : ""} />
+              </label>
               <div class="ta-notif-settings-row">
                 <div>
                   <strong>Items</strong>
@@ -1216,6 +1223,7 @@
           minOverpayAmount: Math.max(0, Number(amount_input.value) || 0),
           minOverpayPercent: Math.max(0, Number(percent_input.value) || 0),
           ignoreProjecteds: projected_input?.checked === true,
+          hideRepeatAds: overlay.querySelector("#ta-notif-settings-hide-repeats")?.checked === true,
           ignoredUsers: trade_ad_notif_normalize_ignore_names(lines),
           dismissedTrades: dismissed,
         });

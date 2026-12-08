@@ -1068,14 +1068,33 @@
   }),
     d("8kQ1K", function (e, t) {
       e.exports = JSON.parse(
-        '["Values",{"name":"Values on Trading Window","enabledByDefault":true,"path":"values-on-trading-window"},{"name":"Values on Trade Lists","enabledByDefault":true,"path":"values-on-trade-lists"},{"name":"Partner Value on Trade Lists","enabledByDefault":true,"path":"partner-value-on-trade-lists"},{"name":"Values on Catalog Pages","enabledByDefault":true,"path":"values-on-catalog-pages"},{"name":"Values on User Pages","enabledByDefault":true,"path":"values-on-user-pages"},{"name":"Show Routility USD Values","enabledByDefault":false,"path":"show-usd-values"},"Trading",{"name":"Trade Win/Loss Stats","enabledByDefault":true,"path":"trade-win-loss-stats"},{"name":"Colorblind Mode","enabledByDefault":false,"path":"colorblind-profit-mode"},{"name":"Trade Window Search","enabledByDefault":true,"path":"trade-window-search"},{"name":"Show Quick Decline Button","enabledByDefault":true,"path":"show-quick-decline-button"},{"name":"Show Trade Lock Button","enabledByDefault":false,"path":"show-trade-lock-button"},{"name":"Analyze Trade","enabledByDefault":true,"path":"analyze-trade"},{"name":"Quick Proof","enabledByDefault":true,"path":"quick-proof"},"Trade Notifications",{"name":"Inbound Trade Notifications","enabledByDefault":false,"path":"inbound-trade-notifications"},{"name":"Declined Trade Notifications","enabledByDefault":false,"path":"declined-trade-notifications"},{"name":"Completed Trade Notifications","enabledByDefault":false,"path":"completed-trade-notifications"},"Item Flags",{"name":"Flag Rare Items","enabledByDefault":true,"path":"flag-rare-items"},{"name":"Flag Projected Items","enabledByDefault":true,"path":"flag-projected-items"},"Links",{"name":"Add Item Profile Links","enabledByDefault":true,"path":"add-item-profile-links"},{"name":"Add Item Ownership Buttons","enabledByDefault":true,"path":"add-uaid-links"},{"name":"Add User Profile Links","enabledByDefault":true,"path":"add-user-profile-links"},"Other",{"name":"Show User RoliBadges","enabledByDefault":true,"path":"show-user-roli-badges"},{"name":"Post-Tax Trade Values","enabledByDefault":true,"path":"post-tax-trade-values"},{"name":"Mobile Trade Items Button","enabledByDefault":true,"path":"mobile-trade-items-button"},{"name":"Disable Win/Loss Stats RAP","enabledByDefault":false,"path":"disable-win-loss-stats-rap"}]',
+        '["Values",{"name":"Values on Trading Window","enabledByDefault":true,"path":"values-on-trading-window"},{"name":"Values on Trade Lists","enabledByDefault":true,"path":"values-on-trade-lists"},{"name":"Partner Value on Trade Lists","enabledByDefault":true,"path":"partner-value-on-trade-lists"},{"name":"Values on Catalog Pages","enabledByDefault":true,"path":"values-on-catalog-pages"},{"name":"Values on User Pages","enabledByDefault":true,"path":"values-on-user-pages"},{"name":"Show Routility USD Values","enabledByDefault":false,"path":"show-usd-values"},"Trading",{"name":"Trade Win/Loss Stats","enabledByDefault":true,"path":"trade-win-loss-stats"},{"name":"Colorblind Mode","enabledByDefault":false,"path":"colorblind-profit-mode"},{"name":"Trade Window Search","enabledByDefault":true,"path":"trade-window-search"},{"name":"Show Quick Decline Button","enabledByDefault":true,"path":"show-quick-decline-button"},{"name":"Show Trade Lock Button","enabledByDefault":false,"path":"show-trade-lock-button"},{"name":"Analyze Trade","enabledByDefault":true,"path":"analyze-trade"},{"name":"Quick Proof","enabledByDefault":true,"path":"quick-proof"},"Trade Notifications",{"name":"Inbound Trade Notifications","enabledByDefault":false,"path":"inbound-trade-notifications"},{"name":"Declined Trade Notifications","enabledByDefault":false,"path":"declined-trade-notifications"},{"name":"Completed Trade Notifications","enabledByDefault":false,"path":"completed-trade-notifications"},"Item Flags",{"name":"Flag Rare Items","enabledByDefault":true,"path":"flag-rare-items"},{"name":"Flag Projected Items","enabledByDefault":true,"path":"flag-projected-items"},{"name":"Show Demand Score","enabledByDefault":false,"path":"show-demand-score"},"Links",{"name":"Add Item Profile Links","enabledByDefault":true,"path":"add-item-profile-links"},{"name":"Add Item Ownership Buttons","enabledByDefault":true,"path":"add-uaid-links"},{"name":"Add User Profile Links","enabledByDefault":true,"path":"add-user-profile-links"},"Other",{"name":"Show User RoliBadges","enabledByDefault":true,"path":"show-user-roli-badges"},{"name":"Post-Tax Trade Values","enabledByDefault":true,"path":"post-tax-trade-values"},{"name":"Mobile Trade Items Button","enabledByDefault":true,"path":"mobile-trade-items-button"},{"name":"Disable Win/Loss Stats RAP","enabledByDefault":false,"path":"disable-win-loss-stats-rap"}]',
       );
     }),
     d("92Pqq", function (e, t) {
       let n;
       r(e.exports, "default", () => u);
       var a = s("eFyFE");
+      // Item links open Rolimons, or RoUtility when the "item_link_provider" setting says so.
+      let item_link_provider = "rolimons";
+      function item_profile_url(id, options) {
+        return item_link_provider === "routility"
+          ? `https://routility.io/catalog/${encodeURIComponent(String(id))}`
+          : a.getRolimonsProfileUrl(id, options);
+      }
+      function item_link_label() {
+        return item_link_provider === "routility" ? "RoUtility" : "Rolimons";
+      }
       async function o() {
+        let provider =
+          String((await a.getOption("item_link_provider")) || "").toLowerCase() === "routility"
+            ? "routility"
+            : "rolimons";
+        if (provider !== item_link_provider) {
+          item_link_provider = provider;
+          // Links made for the other site are rebuilt below.
+          for (let old_link of document.querySelectorAll("a.nte-rolimons-thumb-link")) old_link.remove();
+        }
         if (!(await a.getOption("Add Item Profile Links")))
           return void (document.querySelectorAll(".icon-link").forEach((e) => {
             e.parentElement.remove();
@@ -1110,7 +1129,7 @@
           }
           if (allow) {
             let t = document.createElement("a");
-            (t.href = a.getRolimonsProfileUrl(r, { isBundle: is_bundle })),
+            (t.href = item_profile_url(r, { isBundle: is_bundle })),
               (t.target = "_blank"),
               (t.style.display = "inline-block"),
               (t.style.width = "28px"),
@@ -1322,13 +1341,13 @@
           }
           if (y(card)) continue;
           let link_el = document.createElement("a");
-          (link_el.href = a.getRolimonsProfileUrl(n, {
+          (link_el.href = item_profile_url(n, {
             isBundle: card_bundle || is_bundle_item,
           })),
             (link_el.target = "_blank"),
             (link_el.rel = "noopener noreferrer"),
             (link_el.className = "nte-rolimons-thumb-link"),
-            link_el.setAttribute("aria-label", "Rolimons");
+            link_el.setAttribute("aria-label", item_link_label());
           let icon_span = document.createElement("span"),
             svg_asset =
               "dark" === a.getColorMode()
@@ -1448,13 +1467,13 @@
           let thumb_wrap = f(card);
           if (!thumb_wrap) continue;
           let link_el = document.createElement("a");
-          (link_el.href = a.getRolimonsProfileUrl(n, {
+          (link_el.href = item_profile_url(n, {
             isBundle: card_bundle || is_bundle_item,
           })),
             (link_el.target = "_blank"),
             (link_el.rel = "noopener noreferrer"),
             (link_el.className = "nte-rolimons-thumb-link"),
-            link_el.setAttribute("aria-label", "Rolimons");
+            link_el.setAttribute("aria-label", item_link_label());
           let icon_span = document.createElement("span"),
             svg_asset =
               "dark" === a.getColorMode()
@@ -1715,7 +1734,8 @@
       var n = s("eFyFE");
       async function a() {
         let e = await n.getOption("Flag Rare Items"),
-          t = await n.getOption("Flag Projected Items");
+          t = await n.getOption("Flag Projected Items"),
+          show_demand = await n.getOption("Show Demand Score");
         function s(e, t) {
           if (!e?.classList) return;
           let r = null;
@@ -1779,8 +1799,17 @@
           let c = r.getElementsByClassName("flagBox")[0];
           f = c.parentElement;
           let g = null != l ? n.getRolimonsData().items[l] : null,
-            want_rare = !!(e && g && 1 === g[9]),
+            want_rare = !!(
+              e &&
+              g &&
+              (typeof RolimonsItemDetails !== "undefined"
+                ? RolimonsItemDetails.is_item_rare(g)
+                : 1 === g[9])
+            ),
             want_projected = !!(t && g && 1 === g[7]),
+            // Rolimons demand runs 0 (terrible) to 4 (amazing); shown as 1-5, nothing when unrated.
+            want_demand = show_demand && g && Number(g[5]) >= 0 ? Math.min(5, Number(g[5]) + 1) : 0,
+            has_demand = Number(c.querySelector(".demand-flag")?.dataset.score) || 0,
             has_rare = !!c.querySelector(".rare-flag"),
             has_projected = !!c.querySelector(".projected-flag"),
             projected_el = c.querySelector(".projected-flag"),
@@ -1793,6 +1822,7 @@
           if (
             has_rare === want_rare &&
             has_projected === want_projected &&
+            has_demand === want_demand &&
             tip_ok
           ) {
             s(f, c);
@@ -1802,6 +1832,7 @@
           c.replaceChildren();
           if (want_rare) d(c, "rare");
           if (want_projected) d(c, "projected");
+          if (want_demand) add_demand_flag(c, want_demand);
           for (let hlist of document.getElementsByClassName("hlist"))
             (hlist.style.getPropertyValue("overflow") === "visible" &&
               hlist.style.getPropertyPriority("overflow") === "important") ||
@@ -1896,6 +1927,17 @@
           (t.dataset.nteSide = r),
           (t.className = "flagBox"),
           e.appendChild(t);
+      }
+      const demand_names = ["", "Terrible", "Low", "Normal", "High", "Amazing"];
+      const demand_colors = ["", "#f87171", "#fb923c", "#e5e7eb", "#4ade80", "#22d3ee"];
+      function add_demand_flag(box, score) {
+        let chip = document.createElement("div");
+        chip.className = "demand-flag";
+        chip.dataset.score = String(score);
+        chip.textContent = `${score}/5`;
+        chip.title = `Demand: ${demand_names[score]} (${score} of 5)`;
+        chip.style.cssText = `padding:1px 5px;border-radius:999px;font-size:11px;font-weight:700;line-height:16px;background:rgba(17,24,39,.82);color:${demand_colors[score]};pointer-events:auto;cursor:help`;
+        box.appendChild(chip);
       }
       function d(e, t) {
         let r = document.createElement("div");
@@ -3053,6 +3095,8 @@
     "Win/Loss Stats Style",
     "Win/Loss Stats Position",
     "Show Win/Loss Percentages",
+    "Show Demand Score",
+    "item_link_provider",
   ];
   let trade_profit_colorblind_mode = !1;
   let trade_profit_colorblind_profile = colorblind_mode_profile_default;
@@ -20423,6 +20467,7 @@
       .nte-history-sub{margin-top:3px;font-size:12px;line-height:1.45;opacity:.7}
       .nte-history-switches{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
       .nte-history-switch-group{display:flex}
+      .nte-history-switch-label{align-self:center;margin-right:6px;font-size:12px;font-weight:600;opacity:.7}
       .nte-history-mode-switch{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:rgba(148,163,184,.1);border:1px solid rgba(148,163,184,.12)}
       .light-theme .nte-history-mode-switch{background:rgba(15,23,42,.05);border-color:rgba(15,23,42,.06)}
       .nte-history-mode-btn{display:inline-flex;align-items:center;justify-content:center;min-height:28px;border:0;background:transparent;color:inherit;font:inherit;font-size:12px;font-weight:700;line-height:1;padding:0 12px;border-radius:8px;cursor:pointer;opacity:.62;white-space:nowrap;transition:background-color .15s ease,opacity .15s ease,box-shadow .15s ease}
@@ -20660,18 +20705,31 @@
     `;
   }
 
-  function render_trade_history_controls(mode, item_side) {
-    return `<div class="nte-history-switches">${render_trade_history_side_switch(item_side)}${render_trade_history_mode_switch(mode)}</div>`;
+  function render_trade_history_values_switch(value_source) {
+    if (!value_source) return "";
+    return `
+      <div class="nte-history-switch-group">
+        <span class="nte-history-switch-label">Values</span>
+        <div class="nte-history-mode-switch" role="group" aria-label="Value source">
+          <button type="button" class="nte-history-mode-btn${value_source === "rolimons" ? " is-active" : ""}" data-value-source="rolimons" aria-pressed="${value_source === "rolimons"}" title="Today's Rolimons values">Rolimons</button>
+          <button type="button" class="nte-history-mode-btn${value_source === "routility" ? " is-active" : ""}" data-value-source="routility" aria-pressed="${value_source === "routility"}" title="RoUtility's values at the time of each trade">RoUtility</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function render_trade_history_controls(mode, item_side, value_source = "") {
+    return `<div class="nte-history-switches">${render_trade_history_side_switch(item_side)}${render_trade_history_mode_switch(mode)}${render_trade_history_values_switch(value_source)}</div>`;
   }
 
   function render_trade_history_close_button() {
     return '<button type="button" class="nte-history-close" aria-label="Close history" title="Close"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
   }
 
-  function render_trade_history_head_actions(mode, item_side) {
+  function render_trade_history_head_actions(mode, item_side, value_source = "") {
     return `
       <div class="nte-history-head-actions">
-        ${render_trade_history_controls(mode, item_side)}
+        ${render_trade_history_controls(mode, item_side, value_source)}
       </div>
     `;
   }
@@ -20915,6 +20973,22 @@
           offer_items:
             btn.__nte_history_cache?.offer_items_by_side?.[next_side] || null,
         });
+      };
+    }
+
+    for (let value_btn of panel.querySelectorAll(
+      ".nte-history-mode-btn[data-value-source]",
+    )) {
+      value_btn.onclick = () => {
+        if (value_btn.classList.contains("is-active")) return;
+        chrome.storage.local.set(
+          { trade_history_value_source: value_btn.getAttribute("data-value-source") },
+          () => {
+            // Loaded rows carry the old values; ask again (the background keeps the server answer).
+            if (btn.__nte_history_cache) btn.__nte_history_cache.data_by_key = {};
+            run_trade_history(btn, { mode, item_side, close_if_same: false, row, offer_items });
+          },
+        );
       };
     }
   }
@@ -22889,7 +22963,7 @@
           <div class="nte-history-title">${nte_history_esc(get_trade_history_panel_title(row, item_side))}</div>
           ${sub_text ? `<div class="nte-history-sub">${sub_text}</div>` : ""}
         </div>
-        ${render_trade_history_head_actions(mode, item_side)}
+        ${render_trade_history_head_actions(mode, item_side, String(data?.valueSource || ""))}
       </div>
       <div class="nte-history-grid">
         ${items.length ? items.map((item) => render_trade_history_item(item, current_partner_id, current_owner, use_item_toggle, mode)).join("") : `<div class="nte-history-empty">${empty_text}</div>`}

@@ -252,6 +252,11 @@
           inventory_cache[user_id] = false;
           return false;
         }
+        // Deleted or banned accounts have no inventory to read.
+        if (resp.status === 404) {
+          inventory_cache[user_id] = "missing";
+          return "missing";
+        }
         if (resp.status === 500 && limit === "100") {
           limit = "50";
           continue;
@@ -289,6 +294,10 @@
       totals_cache[user_id] = { private: true };
       return totals_cache[user_id];
     }
+    if (inventory === "missing") {
+      totals_cache[user_id] = { missing: true };
+      return totals_cache[user_id];
+    }
     if (!Array.isArray(inventory)) return { error: true };
 
     let total_value = 0;
@@ -315,6 +324,7 @@
 
   function format_value_label(totals) {
     if (totals.private) return "Inventory private";
+    if (totals.missing) return "No inventory";
     if (totals.error) return "Could not load";
     return `Value ${commafy(totals.value)}`;
   }
@@ -336,7 +346,7 @@
     btn.disabled = false;
     btn.classList.remove("is-loading");
     btn.classList.add("is-done");
-    btn.classList.toggle("is-error", !!(totals.private || totals.error));
+    btn.classList.toggle("is-error", !!(totals.private || totals.error || totals.missing));
     btn.textContent = format_value_label(totals);
   }
 
@@ -360,10 +370,15 @@
     const style = document.createElement("style");
     style.id = style_id;
     style.textContent = `
+      .nte-friend-value-row{margin-top:4px}
       .nte-friend-check-value{
         display:inline-flex;align-items:center;justify-content:center;gap:6px;
-        max-width:100%;white-space:normal;text-align:left;line-height:1.25
+        max-width:100%;white-space:normal;text-align:left;line-height:1.25;
+        padding:3px 9px;border-radius:999px;border:1px solid rgba(160,160,160,.35);
+        background:transparent;color:inherit;font:inherit;font-size:12px;cursor:pointer
       }
+      .nte-friend-check-value:hover:not(:disabled){border-color:#67e8f9}
+      .nte-friend-check-value:focus-visible{outline:2px solid #67e8f9;outline-offset:2px}
       .nte-friend-check-value.is-loading{opacity:1;cursor:default;justify-content:flex-start}
       .nte-friend-check-value.is-done:not(.is-error){font-weight:600;color:#67e8f9}
       .light-theme .nte-friend-check-value.is-done:not(.is-error){color:#0891b2}
@@ -380,18 +395,14 @@
   }
 
   function get_friend_request_cards() {
-    const content = document.querySelector(".friends-content");
-    if (!content) return [];
-    const list = content.querySelector(":scope > ul.avatar-cards");
-    if (!list) return [];
-    return [...list.querySelectorAll(":scope > li.avatar-card")];
+    // Friend requests has two sections now (trusted requests first), so take cards from both.
+    return [...document.querySelectorAll(".friends-content > ul.avatar-cards > li.avatar-card")];
   }
 
-  function find_card_menu(card) {
-    return (
-      card.querySelector(".avatar-card-menu .dropdown-menu") ||
-      card.querySelector(".avatar-card-menu .popover-content .dropdown-menu")
-    );
+  // Roblox dropped the card's "..." menu (and only renders it on click where it remains),
+  // so the button sits under the name instead.
+  function find_card_caption(card) {
+    return card.querySelector(".avatar-card-caption");
   }
 
   function inject_menu_item(card) {
@@ -399,21 +410,21 @@
     const user_id = parseInt(card.id, 10);
     if (!user_id) return;
 
-    const menu = find_card_menu(card);
-    if (!menu || menu.querySelector(".nte-friend-check-value")) return;
+    const caption = find_card_caption(card);
+    if (!caption || caption.querySelector(".nte-friend-check-value")) return;
 
-    const li = document.createElement("li");
-    li.className = "nte-friend-value-menu-item";
+    const row = document.createElement("div");
+    row.className = "nte-friend-value-row";
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "nte-friend-check-value";
-    btn.textContent = "Check Value";
-    li.appendChild(btn);
-    menu.insertBefore(li, menu.firstChild);
+    btn.textContent = "Check value";
+    row.appendChild(btn);
+    caption.appendChild(row);
   }
 
   function cleanup() {
-    for (const item of document.querySelectorAll(".nte-friend-value-menu-item")) {
+    for (const item of document.querySelectorAll(".nte-friend-value-row")) {
       item.remove();
     }
   }

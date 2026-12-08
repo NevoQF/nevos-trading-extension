@@ -38,6 +38,7 @@ function trade_ad_notif_default_state() {
     ignoredUsers: [],
     dismissedTrades: [],
     ignoreProjecteds: false,
+    hideRepeatAds: false,
     disabledWantItemIds: [],
     watchableItemCount: 0,
     feedScanOffset: 0,
@@ -265,6 +266,7 @@ async function trade_ad_notif_load_state() {
     state.disabledWantItemIds,
   );
   state.ignoreProjecteds = state.ignoreProjecteds === true;
+  state.hideRepeatAds = state.hideRepeatAds === true;
   return state;
 }
 
@@ -464,7 +466,29 @@ function trade_ad_notif_filter_matches_by_disabled_items(
   });
 }
 
+// The same trader posting the same ad again and again: show only the newest one (matches are newest first).
+function trade_ad_notif_filter_repeat_ads(matches) {
+  let seen = new Set();
+  return (Array.isArray(matches) ? matches : []).filter((match) => {
+    let who = String(match?.userId ?? match?.username ?? "").toLowerCase();
+    if (!who) return true;
+    let offer = (match?.offerItems || [])
+      .map((item) => String(item?.id ?? ""))
+      .sort()
+      .join(",");
+    let key = `${who}|${offer}|${Number(match?.haveRobux) || 0}|${match?.wantedItemId}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 function trade_ad_notif_filter_matches(state) {
+  let matches = trade_ad_notif_filter_shown_matches(state);
+  return state?.hideRepeatAds === true ? trade_ad_notif_filter_repeat_ads(matches) : matches;
+}
+
+function trade_ad_notif_filter_shown_matches(state) {
   return trade_ad_notif_filter_matches_by_disabled_items(
     trade_ad_notif_filter_matches_by_dismissed(
       trade_ad_notif_filter_matches_by_ignored_users(
@@ -1328,6 +1352,7 @@ function trade_ad_notif_handle_message(message, respond) {
         prev.dismissedTrades,
       );
       state.ignoreProjecteds = prev.ignoreProjecteds === true;
+      state.hideRepeatAds = prev.hideRepeatAds === true;
       state.disabledWantItemIds = trade_ad_notif_normalize_disabled_want_items(
         prev.disabledWantItemIds,
       );
@@ -1514,6 +1539,7 @@ function trade_ad_notif_handle_message(message, respond) {
         ignoredUsers: ignored_users,
         dismissedTrades: dismissed,
         ignoreProjecteds: ignore_projecteds,
+        hideRepeatAds: message.hideRepeatAds != null ? message.hideRepeatAds === true : prev.hideRepeatAds === true,
       };
       let thresholds_changed =
         prev.minOverpayAmount !== next.minOverpayAmount ||

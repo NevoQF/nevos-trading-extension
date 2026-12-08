@@ -223,8 +223,37 @@ function trade_ads_shuffle(arr) {
 const trade_ads_request_limit_ratio = 5;
 const trade_ads_request_safe_ratio = 4.5;
 const trade_ads_random_request_band = [0.85, 1.35];
+const trade_ads_random_blocked_max = 40;
 
-// Picks 1-3 random wanted items worth about 0.85x-1.35x the offer (never projected items).
+// The user's rules for random picks (all off by default): skip held items in offers, skip faces
+// in requests, never pick blocked items, and how much random requests ask for next to the offer.
+function trade_ads_random_rules(config, faces) {
+  let pct = (value, fallback) => {
+    let n = Math.round(Number(value));
+    return Number.isFinite(n) && n > 0 ? Math.max(10, Math.min(450, n)) / 100 : fallback;
+  };
+  let low = pct(config?.random_request_min_pct, trade_ads_random_request_band[0]);
+  let ids = Array.isArray(config?.random_blocked_ids) ? config.random_blocked_ids : [];
+  return {
+    skip_hold: config?.random_skip_hold === true,
+    skip_faces: config?.random_skip_faces === true,
+    blocked: new Set(ids.slice(0, trade_ads_random_blocked_max).map(String)),
+    faces: faces || new Set(),
+    low,
+    high: Math.max(low, pct(config?.random_request_max_pct, trade_ads_random_request_band[1])),
+  };
+}
+
+// Every id that is a face: dynamic-head bundles and the classic face ids Rolimons posts them as.
+function trade_ads_face_id_set(item_data, face_map) {
+  return new Set([
+    ...Object.keys(item_data?.bundleIds || {}),
+    ...Object.keys(face_map || {}),
+    ...Object.values(face_map || {}).map(String),
+  ]);
+}
+
+// Picks 1-3 random wanted items worth about 0.85x-1.35x the offer by default (never projected items).
 // offer_value is what Rolimons will count for the posted offer.
 function trade_ads_pick_random_requests(
   offer_ids,
@@ -232,27 +261,27 @@ function trade_ads_pick_random_requests(
   demand_min,
   exclude_extra,
   offer_value,
+  rules = trade_ads_random_rules(null),
 ) {
   let items = item_data?.items || {};
   let offer_set = new Set((offer_ids || []).map((x) => String(x)));
   let exclude = new Set((exclude_extra || []).map((x) => String(x)));
   let worth = Math.max(0, Number(offer_value) || 0);
   if (!(worth > 0)) return { requestItemIds: [], request_tags: [] };
-  let low = worth * trade_ads_random_request_band[0];
-  let high = Math.min(
-    worth * trade_ads_random_request_band[1],
-    worth * trade_ads_request_safe_ratio,
-  );
+  let high = Math.min(worth * rules.high, worth * trade_ads_request_safe_ratio);
+  let low = Math.min(worth * rules.low, high);
 
   let pool = Object.entries(items)
     .map(([id, row]) => ({
       id: Number(id),
-      value: trade_ads_effective_value(row),
+      // Counted at the higher of value and RAP, so an ad never asks for an item whose RAP is above the range.
+      value: Math.max(trade_ads_effective_value(row), Array.isArray(row) ? Number(row[2]) || 0 : 0),
       demand: Array.isArray(row) ? Number(row[5]) : -1,
       projected: Array.isArray(row) && Number(row[7]) === 1,
     }))
     .filter((x) => Number.isFinite(x.id) && x.id > 0 && x.value > 0 && x.value <= high)
     .filter((x) => !x.projected)
+    .filter((x) => !rules.blocked.has(String(x.id)) && !(rules.skip_faces && rules.faces.has(String(x.id))))
     .filter((x) => !offer_set.has(String(x.id)) && !exclude.has(String(x.id)));
   // Rolimons only rates demand on valued items, so cheap offers have nothing at the minimum demand:
   // use rated items when any fit, else items of similar value without a rating.
@@ -856,7 +885,7 @@ async function trade_ads_resolve_catalog_details_for_ids(numeric_ids) {
   });
 }
 
-async function trade_ads_pick_random_offer_ids(inv_raw, item_data, owned_set) {
+async function trade_ads_pick_random_offer_ids(inv_raw, item_data, owned_set, rules = trade_ads_random_rules(null)) {
   let seen = new Set();
   let candidates = [];
   for (let row of inv_raw || []) {
@@ -864,13 +893,18 @@ async function trade_ads_pick_random_offer_ids(inv_raw, item_data, owned_set) {
     if (!Number.isFinite(id) || seen.has(id)) continue;
     seen.add(id);
     if (!owned_set.has(id)) continue;
+    if (rules.blocked.has(String(id))) continue;
+    // On hold = every copy is held; one free copy is enough to offer it.
+    if (rules.skip_hold && (Number(row?.onHoldCount) || 0) >= Math.max(1, Number(row?.copyCount) || 1)) continue;
     let rol = get_rolimons_item(item_data, id);
     if (!rol || trade_ads_effective_value(rol) <= 0) continue;
     candidates.push(id);
   }
   if (!candidates.length) {
     throw new Error(
-      "No valued tradable items in your inventory for random offers.",
+      rules.skip_hold || rules.blocked.size
+        ? "Random offers have nothing to pick: your items are on hold or blocked from random picks."
+        : "No valued tradable items in your inventory for random offers.",
     );
   }
   // Bundles (dynamic heads) are tradeable as-is; only assets need the
@@ -1261,6 +1295,8 @@ async function trade_ads_build_post_body(
   inv_raw,
 ) {
   let offer_ids;
+  let face_map = await trade_ads_face_bundle_map();
+  let rules = trade_ads_random_rules(config, trade_ads_face_id_set(item_data, face_map));
   if (config.offer_random) {
     let owned_set = new Set(
       Object.keys(owned_counts || {})
@@ -1271,6 +1307,7 @@ async function trade_ads_build_post_body(
       inv_raw || [],
       item_data,
       owned_set,
+      rules,
     );
     if (!offer_ids.length) {
       throw new Error(
@@ -1302,7 +1339,6 @@ async function trade_ads_build_post_body(
     { allow_duplicates: true },
   );
   // Rolimons prices the ids actually posted (dynamic heads go out as classic face ids).
-  let face_map = await trade_ads_face_bundle_map();
   let side_value = (ids) => trade_ads_sum_side_roli_value(ids, item_data, face_map);
   let offer_value = side_value(post_offer_ids);
 
@@ -1322,7 +1358,7 @@ async function trade_ads_build_post_body(
     let demand_min = Number(config.request_demand_min) || 0;
     // Re-roll until the posted request fits Rolimons' limit; a repeat of last time's picks is fine as a last resort.
     for (let tries = 0; tries < 5; tries++) {
-      let roll = trade_ads_pick_random_requests(offer_ids, item_data, demand_min, tries < 3 ? exclude : [], offer_value);
+      let roll = trade_ads_pick_random_requests(offer_ids, item_data, demand_min, tries < 3 ? exclude : [], offer_value, rules);
       if (!roll.requestItemIds.length) continue;
       let ids = await trade_ads_resolve_legacy_trade_ad_ids(roll.requestItemIds, item_data, { allow_duplicates: false });
       if (!ids.length || side_value(ids) > offer_value * trade_ads_request_safe_ratio) continue;
@@ -1333,7 +1369,7 @@ async function trade_ads_build_post_body(
     }
     if (!post_request_ids)
       throw new Error(
-        "Couldn't find random requests that Rolimons allows for this offer. Lower the minimum demand, or offer more value.",
+        "Couldn't find random requests that Rolimons allows for this offer. Lower the minimum demand, loosen your random pick rules, or offer more value.",
       );
   } else {
     let manual = (config.request_slots || [])
@@ -1718,6 +1754,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
           ...(preset.request_slots || []),
         );
       }
+      metric_slots.push(...(Array.isArray(config.random_blocked_ids) ? config.random_blocked_ids : []));
       for (let slot of metric_slots) {
         if (slot == null || !Number.isFinite(Number(slot))) continue;
         let aid = Number(slot);
