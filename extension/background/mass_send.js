@@ -814,13 +814,73 @@ async function ms_fetch_owners(asset_ids) {
     try {
       return await ms_fetch_owners_once(asset_ids);
     } catch (err) {
+      if (!err?.retryable || ms_abort) throw err;
+      // Our server can't reach Rolimons: load the owner lists from this browser instead.
+      if (attempt === 0) {
+        ms_state.status = "Loading owners from Rolimons…";
+        let owners = await ms_fetch_owners_from_rolimons(asset_ids).catch(() => null);
+        if (owners) return owners;
+      }
       let wait = ms_owners_retry_waits_ms[attempt];
-      if (!err?.retryable || wait == null || ms_abort) throw err;
+      if (wait == null || ms_abort) throw err;
       ms_state.status = "Loading owners… (retrying)";
       await ms_sleep(wait);
       if (ms_abort) throw err;
     }
   }
+}
+
+// One item's owner rows from its Rolimons page (assets at /item, bundles such as dynamic heads at /bundle).
+async function ms_fetch_rolimons_owner_rows(asset_id) {
+  for (let kind of ["item", "bundle"]) {
+    let res = await fetch_with_timeout(`https://www.rolimons.com/${kind}/${asset_id}`, { credentials: "omit" }, 60000);
+    if (res.status === 404) continue;
+    if (!res.ok) throw new Error(`Rolimons returned ${res.status}.`);
+    let match = (await res.text()).match(/var bc_copies_data = ({.*?});/s);
+    let copies = match ? JSON.parse(match[1]) : null;
+    if (!Array.isArray(copies?.owner_ids)) throw new Error("Rolimons owner data missing.");
+    let rows = new Map();
+    copies.owner_ids.forEach((id, i) => {
+      let user_id = Number(id) || 0;
+      if (!(user_id > 0)) return;
+      let last_online = ms_parse_last_online(copies.bc_last_online?.[i]);
+      let owned_since = ms_parse_owned_since(copies.bc_updated?.[i]);
+      let prev = rows.get(user_id);
+      rows.set(user_id, ms_merge_owner_row(prev, { user_id, last_online, owned_since }));
+    });
+    return rows;
+  }
+  throw new Error("Item not found on Rolimons.");
+}
+
+// Same merge as the server: latest last online, earliest owned since (longest hold).
+function ms_merge_owner_row(prev, cur) {
+  if (!prev) return cur;
+  let pick = (a, b, fn) => (a == null ? b : b == null ? a : fn(a, b));
+  return {
+    user_id: cur.user_id,
+    last_online: pick(prev.last_online, cur.last_online, Math.max),
+    owned_since: pick(prev.owned_since, cur.owned_since, Math.min),
+  };
+}
+
+// Owners of every requested item (people who own all of them).
+async function ms_fetch_owners_from_rolimons(asset_ids) {
+  let common = null;
+  for (let asset_id of asset_ids) {
+    if (ms_abort) return null;
+    let rows = await ms_fetch_rolimons_owner_rows(asset_id);
+    if (!common) {
+      common = rows;
+      continue;
+    }
+    let next = new Map();
+    for (let [user_id, row] of common) {
+      if (rows.has(user_id)) next.set(user_id, ms_merge_owner_row(row, rows.get(user_id)));
+    }
+    common = next;
+  }
+  return common ? [...common.values()] : [];
 }
 
 async function ms_fetch_owners_once(asset_ids) {

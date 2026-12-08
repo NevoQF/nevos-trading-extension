@@ -23,7 +23,7 @@ const chevron_svg =
 
 const option_groups = nte_filter_option_groups(
   JSON.parse(
-    '["Values",{"name":"Values to use","enabledByDefault":true,"path":"values-to-use"},{"name":"Values on Trading Window","enabledByDefault":true,"path":"values-on-trading-window"},{"name":"Values on Trade Lists","enabledByDefault":true,"path":"values-on-trade-lists"},{"name":"Partner Value on Trade Lists","enabledByDefault":true,"path":"partner-value-on-trade-lists"},{"name":"Values on Catalog Pages","enabledByDefault":true,"path":"values-on-catalog-pages"},{"name":"Values on User Pages","enabledByDefault":true,"path":"values-on-user-pages"},{"name":"Show Routility USD Values","enabledByDefault":false,"path":"show-usd-values"},{"name":"USD on Rolimons Pages","enabledByDefault":true,"path":"rolimons-usd-values"},"Trading",{"name":"Trade Win/Loss Stats","enabledByDefault":true,"path":"trade-win-loss-stats"},{"name":"Show Win/Loss Percentages","enabledByDefault":true,"path":"show-win-loss-percentages"},{"name":"Fast Trade Loading","enabledByDefault":true,"path":"fast-trade-loading"},{"name":"Colorblind Mode","enabledByDefault":false,"path":"colorblind-profit-mode"},{"name":"Trade Window Search","enabledByDefault":true,"path":"trade-window-search"},{"name":"Duplicate Trade Warning","enabledByDefault":true,"path":"duplicate-trade-warning"},{"name":"Miss Send Warning","enabledByDefault":true,"path":"miss-send-warning"},{"name":"Show Quick Decline Button","enabledByDefault":true,"path":"show-quick-decline-button"},{"name":"Show Trade Lock Button","enabledByDefault":false,"path":"show-trade-lock-button"},{"name":"Relative Trade Times","enabledByDefault":true,"path":"relative-trade-times"},{"name":"Analyze Trade","enabledByDefault":true,"path":"analyze-trade"},{"name":"Counter Trade Choices","enabledByDefault":true,"path":"counter-trade-choices"},{"name":"Quick Proof","enabledByDefault":true,"path":"quick-proof"},{"name":"Reseller Trade Button","enabledByDefault":true,"path":"reseller-trade-button"},{"name":"Roblox New UI Compatible","enabledByDefault":true,"path":"roblox-new-ui-compatible"},"Trade Notifications",{"name":"Inbound Trade Notifications","enabledByDefault":false,"path":"inbound-trade-notifications"},{"name":"Declined Trade Notifications","enabledByDefault":false,"path":"declined-trade-notifications"},{"name":"Completed Trade Notifications","enabledByDefault":false,"path":"completed-trade-notifications"},"Item Flags",{"name":"Flag Rare Items","enabledByDefault":true,"path":"flag-rare-items"},{"name":"Flag Projected Items","enabledByDefault":true,"path":"flag-projected-items"},"Links",{"name":"Add Item Profile Links","enabledByDefault":true,"path":"add-item-profile-links"},{"name":"Add Item Ownership Buttons","enabledByDefault":true,"path":"add-uaid-links"},{"name":"Add User Profile Links","enabledByDefault":true,"path":"add-user-profile-links"},"Other",{"name":"Post-Tax Trade Values","enabledByDefault":true,"path":"post-tax-trade-values"},{"name":"Mobile Trade Items Button","enabledByDefault":true,"path":"mobile-trade-items-button"},{"name":"Disable Win/Loss Stats RAP","enabledByDefault":false,"path":"disable-win-loss-stats-rap"},{"name":"Quick Item Search","enabledByDefault":true,"path":"quick-item-search"},{"name":"Quick User Search","enabledByDefault":true,"path":"quick-user-search"},{"name":"Fix Rolimons Pages","enabledByDefault":true,"path":"fix-rolimons-pages"}]',
+    '["Values",{"name":"Values to use","enabledByDefault":true,"path":"values-to-use"},{"name":"Values on Trading Window","enabledByDefault":true,"path":"values-on-trading-window"},{"name":"Values on Trade Lists","enabledByDefault":true,"path":"values-on-trade-lists"},{"name":"Partner Value on Trade Lists","enabledByDefault":true,"path":"partner-value-on-trade-lists"},{"name":"Values on Catalog Pages","enabledByDefault":true,"path":"values-on-catalog-pages"},{"name":"Values on User Pages","enabledByDefault":true,"path":"values-on-user-pages"},{"name":"Show Routility USD Values","enabledByDefault":false,"path":"show-usd-values"},{"name":"USD on Rolimons Pages","enabledByDefault":true,"path":"rolimons-usd-values"},"Trading",{"name":"Trade Win/Loss Stats","enabledByDefault":true,"path":"trade-win-loss-stats"},{"name":"Show Win/Loss Percentages","enabledByDefault":true,"path":"show-win-loss-percentages"},{"name":"Fast Trade Loading","enabledByDefault":true,"path":"fast-trade-loading"},{"name":"Colorblind Mode","enabledByDefault":false,"path":"colorblind-profit-mode"},{"name":"Trade Window Search","enabledByDefault":true,"path":"trade-window-search"},{"name":"Duplicate Trade Warning","enabledByDefault":true,"path":"duplicate-trade-warning"},{"name":"Miss Send Warning","enabledByDefault":true,"path":"miss-send-warning"},{"name":"Show Quick Decline Button","enabledByDefault":true,"path":"show-quick-decline-button"},{"name":"Show Trade Lock Button","enabledByDefault":false,"path":"show-trade-lock-button"},{"name":"Relative Trade Times","enabledByDefault":true,"path":"relative-trade-times"},{"name":"Analyze Trade","enabledByDefault":true,"path":"analyze-trade"},{"name":"Counter Trade Choices","enabledByDefault":true,"path":"counter-trade-choices"},{"name":"Quick Proof","enabledByDefault":true,"path":"quick-proof"},{"name":"Reseller Trade Button","enabledByDefault":true,"path":"reseller-trade-button"},{"name":"Roblox New UI Compatible","enabledByDefault":true,"path":"roblox-new-ui-compatible"},"Trade Notifications",{"name":"Inbound Trade Notifications","enabledByDefault":false,"path":"inbound-trade-notifications"},{"name":"Declined Trade Notifications","enabledByDefault":false,"path":"declined-trade-notifications"},{"name":"Completed Trade Notifications","enabledByDefault":false,"path":"completed-trade-notifications"},"Item Flags",{"name":"Flag Rare Items","enabledByDefault":true,"path":"flag-rare-items"},{"name":"Flag Projected Items","enabledByDefault":true,"path":"flag-projected-items"},{"name":"Show Demand Score","enabledByDefault":false,"path":"show-demand-score"},"Links",{"name":"Add Item Profile Links","enabledByDefault":true,"path":"add-item-profile-links"},{"name":"Add Item Ownership Buttons","enabledByDefault":true,"path":"add-uaid-links"},{"name":"Add User Profile Links","enabledByDefault":true,"path":"add-user-profile-links"},"Other",{"name":"Post-Tax Trade Values","enabledByDefault":true,"path":"post-tax-trade-values"},{"name":"Mobile Trade Items Button","enabledByDefault":true,"path":"mobile-trade-items-button"},{"name":"Disable Win/Loss Stats RAP","enabledByDefault":false,"path":"disable-win-loss-stats-rap"},{"name":"Quick Item Search","enabledByDefault":true,"path":"quick-item-search"},{"name":"Quick User Search","enabledByDefault":true,"path":"quick-user-search"},{"name":"Fix Rolimons Pages","enabledByDefault":true,"path":"fix-rolimons-pages"}]',
   ),
 );
 
@@ -189,6 +189,12 @@ const trade_page_theme_default_image_overlay = 72;
 const inbound_trade_notification_min_gain_key =
   "inbound_trade_notification_min_gain_percent";
 const inbound_trade_notification_min_gain_default = 0;
+// Upgrade alerts: trades asking for 2+ of your items for one of theirs can alert below the minimum gain.
+const inbound_trade_notification_upgrade_enabled_key =
+  "inbound_trade_notification_upgrade_enabled";
+const inbound_trade_notification_upgrade_min_key =
+  "inbound_trade_notification_upgrade_min_percent";
+const inbound_trade_notification_upgrade_min_default = -5;
 const inbound_trade_notification_webhook_enabled_key =
   "inbound_trade_notification_webhook_enabled";
 const inbound_trade_notification_webhook_url_key =
@@ -203,6 +209,8 @@ const profile_value_display_mode_key = "profile_value_display_mode";
 const profile_value_display_mode_default = "rap";
 const ownership_link_provider_key = "ownership_link_provider";
 const ownership_link_provider_default = "rolimons";
+// Where item profile links go (same choices as the ownership links).
+const item_link_provider_key = "item_link_provider";
 const trade_value_source_key = "trade_value_source";
 const trade_value_source_default = "rolimons";
 const trade_win_loss_stats_option_name = "Trade Win/Loss Stats";
@@ -606,6 +614,13 @@ function normalize_inbound_trade_notification_min_gain(value) {
   return Math.round(parsed * 100) / 100;
 }
 
+function normalize_inbound_trade_notification_upgrade_min(value) {
+  let parsed = value == null || value === "" ? NaN : Number(value);
+  if (!Number.isFinite(parsed))
+    parsed = inbound_trade_notification_upgrade_min_default;
+  return Math.round(Math.max(-100, Math.min(1000, parsed)) * 100) / 100;
+}
+
 function format_inbound_trade_notification_min_gain(value) {
   let normalized = normalize_inbound_trade_notification_min_gain(value);
   return Number.isInteger(normalized)
@@ -640,6 +655,8 @@ function get_duplicate_trade_warning_note(value) {
 async function prompt_inbound_trade_notification_min_gain() {
   let saved = await get_storage([
     inbound_trade_notification_min_gain_key,
+    inbound_trade_notification_upgrade_enabled_key,
+    inbound_trade_notification_upgrade_min_key,
     inbound_trade_notification_webhook_enabled_key,
     inbound_trade_notification_webhook_url_key,
     inbound_trade_notification_webhook_ping_enabled_key,
@@ -660,6 +677,10 @@ async function prompt_inbound_trade_notification_min_gain() {
 
   let next = await open_inbound_trade_notification_settings_modal({
     min_gain: current,
+    upgrade_enabled: saved[inbound_trade_notification_upgrade_enabled_key] === true,
+    upgrade_min: normalize_inbound_trade_notification_upgrade_min(
+      saved[inbound_trade_notification_upgrade_min_key],
+    ),
     webhook_enabled,
     webhook_url,
     ping_enabled,
@@ -669,6 +690,8 @@ async function prompt_inbound_trade_notification_min_gain() {
 
   await set_storage({
     [inbound_trade_notification_min_gain_key]: next.min_gain,
+    [inbound_trade_notification_upgrade_enabled_key]: next.upgrade_enabled,
+    [inbound_trade_notification_upgrade_min_key]: next.upgrade_min,
     [inbound_trade_notification_webhook_enabled_key]: next.webhook_enabled,
     [inbound_trade_notification_webhook_url_key]: next.webhook_url,
     [inbound_trade_notification_webhook_ping_enabled_key]: next.ping_enabled,
@@ -755,6 +778,17 @@ function open_inbound_trade_notification_settings_modal(current) {
             <label class="inbound-notif-input-wrap">
               <span>Custom</span>
               <input id="inbound-notif-min-gain" type="number" min="0" max="9999" step="0.01" value="${escape_html_attr(format_inbound_trade_notification_min_gain(current.min_gain))}" />
+            </label>
+          </div>
+          <div class="inbound-notif-settings-group">
+            <label class="inbound-notif-switch-row">
+              <span>Also alert for upgrades</span>
+              <input id="inbound-notif-upgrade-enabled" type="checkbox" ${current.upgrade_enabled ? "checked" : ""} />
+            </label>
+            <p class="inbound-notif-settings-subtitle">Trades asking for 2 or more of your items for one of theirs alert even below your minimum gain.</p>
+            <label class="inbound-notif-input-wrap">
+              <span>Lowest gain for upgrades (%)</span>
+              <input id="inbound-notif-upgrade-min" type="number" min="-100" max="1000" step="0.5" value="${escape_html_attr(String(current.upgrade_min))}" />
             </label>
           </div>
           ${webhook_block}
@@ -879,9 +913,16 @@ function open_inbound_trade_notification_settings_modal(current) {
 
     save_btn.addEventListener("click", () => {
       let min_gain = normalize_min_gain_input();
+      let upgrade = {
+        upgrade_enabled: !!overlay.querySelector("#inbound-notif-upgrade-enabled")?.checked,
+        upgrade_min: normalize_inbound_trade_notification_upgrade_min(
+          overlay.querySelector("#inbound-notif-upgrade-min")?.value,
+        ),
+      };
       if (lite) {
         close({
           min_gain,
+          ...upgrade,
           webhook_enabled: false,
           webhook_url: "",
           ping_enabled: false,
@@ -909,6 +950,7 @@ function open_inbound_trade_notification_settings_modal(current) {
 
       close({
         min_gain,
+        ...upgrade,
         webhook_enabled,
         webhook_url,
         ping_enabled,
@@ -1954,6 +1996,19 @@ function create_option_row(option, checked, extra = {}) {
     return row;
   }
 
+  // LITE has no RoUtility, so it keeps the plain toggle.
+  if (option.name === "Add Item Profile Links" && !(typeof nte_is_lite === "function" && nte_is_lite())) {
+    row.classList.add("profile-value-option-row");
+    const controls = document.createElement("div");
+    controls.className = "profile-value-option-controls";
+    controls.append(
+      create_item_link_provider_toggle(extra.item_link_provider),
+      create_toggle(option, checked),
+    );
+    row.append(label_el, controls);
+    return row;
+  }
+
   if (option.name === "Add Item Ownership Buttons") {
     row.classList.add("profile-value-option-row");
     const controls = document.createElement("div");
@@ -2141,6 +2196,21 @@ function create_option_mode_menu({ aria_label, active, choices, on_change }) {
   sync_trigger();
   root.append(trigger);
   return root;
+}
+
+function create_item_link_provider_toggle(mode) {
+  return create_option_mode_menu({
+    aria_label: "Item link provider",
+    active: normalize_ownership_link_provider(mode),
+    choices: [
+      { value: "rolimons", label: "Rolimons" },
+      { value: "routility", label: "Routility" },
+    ],
+    on_change: async (value) => {
+      await set_option_value(item_link_provider_key, value);
+      send_option_update(item_link_provider_key);
+    },
+  });
 }
 
 function create_ownership_link_provider_toggle(mode) {
@@ -2390,6 +2460,8 @@ async function trade_ads_load_inventory_session() {
   })();
   return trade_ads_inventory_session_promise;
 }
+
+const trade_ads_random_blocked_max_popup = 40;
 
 function trade_ads_default_local_config() {
   return {
@@ -3530,6 +3602,53 @@ async function render_trade_ads_composer(root, status) {
   let selected_preset = cfg.preset_editor_index;
   let filled_preset_count = cfg.presets.filter(Boolean).length;
   // What the selected preset holds, so its items show without loading it into the ad above.
+  // Rules for random picks; only shown while a random toggle is on.
+  let random_blocked_ids = (Array.isArray(cfg.random_blocked_ids) ? cfg.random_blocked_ids : [])
+    .map(Number)
+    .filter((id) => Number.isFinite(id) && id > 0)
+    .slice(0, trade_ads_random_blocked_max_popup);
+  let random_pct = (value, fallback) => {
+    let n = Math.round(Number(value));
+    return Number.isFinite(n) && n > 0 ? Math.max(10, Math.min(450, n)) : fallback;
+  };
+  let random_switch = (id, label, on) =>
+    `<label class="ta-option-row"><span>${label}</span><span class="ta-switch"><input type="checkbox" id="${id}" ${on ? "checked" : ""}/><span class="ta-switch-knob" aria-hidden="true"></span></span></label>`;
+  let random_rules_html = !(cfg.offer_random || cfg.request_random)
+    ? ""
+    : `<div class="ta-random-rules">
+        <div class="ta-random-rules-title">Random picks</div>
+        <div class="ta-option-list">
+          ${cfg.offer_random ? random_switch("ta-rand-skip-hold", "Don't offer items on hold", cfg.random_skip_hold === true) : ""}
+          ${cfg.request_random ? random_switch("ta-rand-skip-faces", "Don't ask for faces", cfg.random_skip_faces === true) : ""}
+        </div>
+        ${
+          cfg.request_random
+            ? `<div class="ta-row ta-option-fields">
+          <label class="ta-field">
+            <span>Min ask (% of offer)</span>
+            <input type="number" id="ta-rand-min-pct" min="10" max="450" step="5" value="${random_pct(cfg.random_request_min_pct, 85)}" />
+          </label>
+          <label class="ta-field">
+            <span>Max ask (% of offer)</span>
+            <input type="number" id="ta-rand-max-pct" min="10" max="450" step="5" value="${random_pct(cfg.random_request_max_pct, 135)}" />
+          </label>
+        </div>`
+            : ""
+        }
+        <div class="ta-random-blocked">
+          <span class="ta-random-blocked-label">Never pick these items</span>
+          <div class="ta-random-blocked-list">
+            ${random_blocked_ids
+              .map(
+                (id) =>
+                  `<button type="button" class="ta-preset-thumb ta-random-blocked-item" data-blocked-id="${id}" title="${escape_html(slot_metrics[String(id)]?.name || `Item ${id}`)} (click to remove)" aria-label="Remove ${escape_html(slot_metrics[String(id)]?.name || `item ${id}`)}"><img src="${escape_html(trade_ads_thumb_placeholder_src)}" alt="" data-thumb-aid="${id}" data-thumb-pending="1" decoding="async" /></button>`,
+              )
+              .join("")}
+            <button type="button" class="ta-random-blocked-add" id="ta-rand-block-add"${random_blocked_ids.length >= trade_ads_random_blocked_max_popup ? " disabled" : ""}>+ Add item</button>
+          </div>
+        </div>
+      </div>`;
+
   function preset_preview_html(preset, index) {
     if (!preset)
       return `<div class="ta-preset-preview is-empty">Empty. Set up the ad above, then Save to slot ${index + 1}.</div>`;
@@ -3619,6 +3738,7 @@ async function render_trade_ads_composer(root, status) {
           <input type="number" id="ta-robux" min="0" step="1" value="${Number(cfg.offer_robux) || 0}" />
         </label>
       </div>
+      ${random_rules_html}
       ${
         on_routility
           ? `<label class="ta-field ta-note-field">
@@ -3993,6 +4113,51 @@ async function render_trade_ads_composer(root, status) {
     let fresh = await trade_ads_fetch_status_from_bg();
     if (fresh?.verified) await render_trade_ads_composer(root, fresh);
     else await render_trade_ads_tab();
+  });
+
+  // Random pick rules.
+  let rerender_composer = async () => {
+    let fresh = await trade_ads_fetch_status_from_bg();
+    if (fresh?.verified) await render_trade_ads_composer(root, fresh);
+    else await render_trade_ads_tab();
+  };
+  for (let [id, key] of [["ta-rand-skip-hold", "random_skip_hold"], ["ta-rand-skip-faces", "random_skip_faces"]]) {
+    panel.querySelector(`#${id}`)?.addEventListener("change", (e) => {
+      cfg = { ...cfg, [key]: e.target.checked };
+      void trade_ads_save_merged_config({ [key]: e.target.checked });
+    });
+  }
+  let min_pct_el = panel.querySelector("#ta-rand-min-pct");
+  let max_pct_el = panel.querySelector("#ta-rand-max-pct");
+  let save_random_pct = () => {
+    let low = random_pct(min_pct_el.value, 85);
+    let high = Math.max(low, random_pct(max_pct_el.value, 135));
+    min_pct_el.value = String(low);
+    max_pct_el.value = String(high);
+    cfg = { ...cfg, random_request_min_pct: low, random_request_max_pct: high };
+    void trade_ads_save_merged_config({ random_request_min_pct: low, random_request_max_pct: high });
+  };
+  min_pct_el?.addEventListener("change", save_random_pct);
+  max_pct_el?.addEventListener("change", save_random_pct);
+  panel.querySelectorAll(".ta-random-blocked-item").forEach((el) => {
+    el.addEventListener("click", async () => {
+      let id = Number(el.dataset.blockedId);
+      await trade_ads_save_merged_config({ random_blocked_ids: random_blocked_ids.filter((x) => x !== id) });
+      await rerender_composer();
+    });
+  });
+  panel.querySelector("#ta-rand-block-add")?.addEventListener("click", () => {
+    trade_ads_attach_picker(root, {
+      side: "request",
+      inventory: [],
+      allowTags: false,
+      onPick: async (id) => {
+        let n = Number(id);
+        if (!Number.isFinite(n) || n <= 0 || random_blocked_ids.includes(n)) return;
+        await trade_ads_save_merged_config({ random_blocked_ids: [...random_blocked_ids, n] });
+        await rerender_composer();
+      },
+    });
   });
 
   // Saves in place so the field keeps focus; only the offer total label is refreshed.
@@ -4743,6 +4908,7 @@ async function render_options() {
     ...get_option_names(),
     profile_value_display_mode_key,
     ownership_link_provider_key,
+    item_link_provider_key,
     trade_value_source_key,
     values_to_use_key,
     counter_trade_choice_mode_key,
@@ -4754,6 +4920,8 @@ async function render_options() {
     legacy_post_tax_trade_value_option_name,
     colorblind_mode_profile_key,
     inbound_trade_notification_min_gain_key,
+    inbound_trade_notification_upgrade_enabled_key,
+    inbound_trade_notification_upgrade_min_key,
     inbound_trade_notification_webhook_enabled_key,
     inbound_trade_notification_webhook_url_key,
     inbound_trade_notification_webhook_ping_enabled_key,
@@ -4871,6 +5039,7 @@ async function render_options() {
         duplicate_trade_warning_hours: saved[duplicate_trade_warning_hours_key],
         profile_value_display_mode: saved[profile_value_display_mode_key],
         ownership_link_provider: saved[ownership_link_provider_key],
+        item_link_provider: saved[item_link_provider_key],
         trade_value_source: saved[trade_value_source_key],
         values_to_use: saved[values_to_use_key],
         counter_trade_choice_mode: saved[counter_trade_choice_mode_key],
@@ -6209,6 +6378,9 @@ function restore_defaults() {
     updates[colorblind_mode_profile_key] = colorblind_mode_profile_default;
     updates[inbound_trade_notification_min_gain_key] =
       inbound_trade_notification_min_gain_default;
+    updates[inbound_trade_notification_upgrade_enabled_key] = false;
+    updates[inbound_trade_notification_upgrade_min_key] =
+      inbound_trade_notification_upgrade_min_default;
     updates[inbound_trade_notification_webhook_enabled_key] = false;
     updates[inbound_trade_notification_webhook_url_key] = "";
     updates[inbound_trade_notification_webhook_ping_enabled_key] = false;
@@ -6218,6 +6390,7 @@ function restore_defaults() {
     updates[profile_value_display_mode_key] =
       profile_value_display_mode_default;
     updates[ownership_link_provider_key] = ownership_link_provider_default;
+    updates[item_link_provider_key] = ownership_link_provider_default;
     updates[trade_value_source_key] = trade_value_source_default;
     updates[values_to_use_key] = values_to_use_default;
     updates[counter_trade_choice_mode_key] = counter_trade_choice_mode_default;
@@ -6258,6 +6431,8 @@ function get_settings_backup_keys() {
     legacy_post_tax_trade_value_option_name,
     colorblind_mode_profile_key,
     inbound_trade_notification_min_gain_key,
+    inbound_trade_notification_upgrade_enabled_key,
+    inbound_trade_notification_upgrade_min_key,
     inbound_trade_notification_webhook_enabled_key,
     inbound_trade_notification_webhook_url_key,
     inbound_trade_notification_webhook_ping_enabled_key,
@@ -6265,6 +6440,7 @@ function get_settings_backup_keys() {
     duplicate_trade_warning_hours_key,
     profile_value_display_mode_key,
     ownership_link_provider_key,
+    item_link_provider_key,
     trade_value_source_key,
     values_to_use_key,
     counter_trade_choice_mode_key,
@@ -6279,6 +6455,8 @@ function get_settings_backup_keys() {
     rolimons_profile_theme_key,
     trade_ads_config_storage_key,
     "routility_ads_config",
+    // Mass send setup, including its block list.
+    mass_send_config_key,
     trade_ads_verify_storage_key,
     nte_discord_banner_dismissed_key,
     nte_rate_banner_dismissed_key,
@@ -6295,6 +6473,9 @@ function get_settings_backup_defaults() {
   defaults[colorblind_mode_profile_key] = colorblind_mode_profile_default;
   defaults[inbound_trade_notification_min_gain_key] =
     inbound_trade_notification_min_gain_default;
+  defaults[inbound_trade_notification_upgrade_enabled_key] = false;
+  defaults[inbound_trade_notification_upgrade_min_key] =
+    inbound_trade_notification_upgrade_min_default;
   defaults[inbound_trade_notification_webhook_enabled_key] = false;
   defaults[inbound_trade_notification_webhook_url_key] = "";
   defaults[inbound_trade_notification_webhook_ping_enabled_key] = false;
@@ -6303,6 +6484,7 @@ function get_settings_backup_defaults() {
     duplicate_trade_warning_hours_default;
   defaults[profile_value_display_mode_key] = profile_value_display_mode_default;
   defaults[ownership_link_provider_key] = ownership_link_provider_default;
+  defaults[item_link_provider_key] = ownership_link_provider_default;
   defaults[trade_value_source_key] = trade_value_source_default;
   defaults[values_to_use_key] = values_to_use_default;
   defaults[counter_trade_choice_mode_key] = counter_trade_choice_mode_default;
@@ -6336,6 +6518,10 @@ function normalize_imported_setting(key, value) {
     return normalize_colorblind_mode_profile(value);
   if (key === inbound_trade_notification_min_gain_key)
     return normalize_inbound_trade_notification_min_gain(value);
+  if (key === inbound_trade_notification_upgrade_enabled_key) return value === true;
+  if (key === inbound_trade_notification_upgrade_min_key)
+    return normalize_inbound_trade_notification_upgrade_min(value);
+  if (key === mass_send_config_key) return ms_normalize_config(value);
   if (key === inbound_trade_notification_webhook_url_key)
     return normalize_inbound_trade_notification_webhook_url(value);
   if (key === inbound_trade_notification_webhook_discord_id_key)
@@ -6344,7 +6530,7 @@ function normalize_imported_setting(key, value) {
     return normalize_duplicate_trade_warning_hours(value);
   if (key === profile_value_display_mode_key)
     return normalize_profile_value_display_mode(value);
-  if (key === ownership_link_provider_key)
+  if (key === ownership_link_provider_key || key === item_link_provider_key)
     return normalize_ownership_link_provider(value);
   if (key === trade_value_source_key) return normalize_trade_value_source(value);
   if (key === values_to_use_key) return normalize_values_to_use(value);
@@ -6492,6 +6678,7 @@ function notify_tabs_of_settings_patch(patch) {
     send_option_update(values_to_use_key);
     send_option_update("Values");
   }
+  if (item_link_provider_key in patch) send_option_update(item_link_provider_key);
   if (
     ownership_link_provider_key in patch ||
     "Add Item Ownership Buttons" in patch

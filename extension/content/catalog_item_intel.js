@@ -625,6 +625,9 @@
     let head_link = context.is_rolimons
       ? ""
       : `<a class="nte-history-head-link" href="${attr_esc(rolimons_profile_href(item.assetId || context.asset_id, { isBundle: context.is_bundle === true || context.kind === "bundles" }))}" target="_blank" rel="noopener noreferrer">Rolimons<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>`;
+    let value_source = String(state.history_response?.valueSource || "");
+    if (value_source)
+      head_link += `<div class="nte-history-values" role="group" aria-label="Value source"><span class="nte-history-values-label">Values</span><button type="button" class="nte-history-values-btn${value_source === "rolimons" ? " is-active" : ""}" data-value-source="rolimons" aria-pressed="${value_source === "rolimons"}" title="Today's Rolimons values">Rolimons</button><button type="button" class="nte-history-values-btn${value_source === "routility" ? " is-active" : ""}" data-value-source="routility" aria-pressed="${value_source === "routility"}" title="RoUtility's values at the time of each trade">RoUtility</button></div>`;
     return render_panel_shell(
       "Trade history",
       trade_count
@@ -890,6 +893,18 @@
       };
     }
     if (state.active_view === "history") attach_history_trade_buttons(root);
+    for (let value_btn of root.querySelectorAll(".nte-history-values-btn")) {
+      value_btn.onclick = () => {
+        if (value_btn.classList.contains("is-active")) return;
+        chrome.storage.local.set(
+          { trade_history_value_source: value_btn.getAttribute("data-value-source") },
+          () => {
+            state.history_response = null;
+            load_history(context);
+          },
+        );
+      };
+    }
     if (state.active_view === "proofs") attach_proof_buttons(root);
     root.dataset.nteRendered = "1";
     sync_rolimons_history_button();
@@ -999,6 +1014,12 @@
       .nte-history-sub{font-size:12px;line-height:1.45;opacity:.7}
       .nte-history-head-link{display:inline-flex;align-items:center;gap:4px;min-height:22px;padding:0 8px;border-radius:999px;background:rgba(148,163,184,.12);color:inherit;font-size:11px;font-weight:700;line-height:1;text-decoration:none;opacity:.85;transition:background-color .15s ease,opacity .15s ease}
       .nte-history-head-link:hover{opacity:1;background:rgba(148,163,184,.2);text-decoration:none}
+      .nte-history-values{display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:999px;background:rgba(148,163,184,.12);font-size:11px;font-weight:700;line-height:1}
+      .nte-history-values-label{padding:0 4px 0 8px;font-weight:600;opacity:.7}
+      .nte-history-values-btn{min-height:20px;padding:0 8px;border:0;border-radius:999px;background:transparent;color:inherit;font:inherit;opacity:.7;cursor:pointer}
+      .nte-history-values-btn:hover{opacity:1}
+      .nte-history-values-btn.is-active{opacity:1;background:#2a3142;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+      .light-theme .nte-history-values-btn.is-active{background:#fff;box-shadow:0 1px 2px rgba(15,23,42,.12)}
       .nte-history-list{display:flex;flex-direction:column;border-radius:12px;background:rgba(2,6,23,.22);box-shadow:inset 0 0 0 1px rgba(148,163,184,.1);overflow:hidden}
       .light-theme .nte-history-list{background:rgba(15,23,42,.025);box-shadow:inset 0 0 0 1px rgba(15,23,42,.07)}
       .nte-history-entry{padding:10px 12px;transition:background-color .15s ease}

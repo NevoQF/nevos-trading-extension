@@ -54,6 +54,11 @@
         .nte-analyze-trade-verdict-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
         .nte-analyze-trade-verdict-title{font-size:17px;font-weight:800;letter-spacing:-.01em;line-height:1.3}
         .nte-analyze-trade-verdict-action{font-size:13px;line-height:1.45;opacity:.78}
+        .nte-analyze-trade-caution{display:flex;align-items:flex-start;gap:12px;padding:14px 16px;border-radius:12px;background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.5);color:#fcd34d}
+        .light-theme .nte-analyze-trade-caution{background:rgba(217,119,6,.1);border-color:rgba(217,119,6,.45);color:#92400e}
+        .nte-analyze-trade-caution svg{flex:0 0 auto;width:26px;height:26px;margin-top:1px}
+        .nte-analyze-trade-caution strong{display:block;font-size:17px;font-weight:800;letter-spacing:-.01em;line-height:1.25}
+        .nte-analyze-trade-caution span{display:block;margin-top:3px;font-size:13px;line-height:1.45;opacity:.9}
         .nte-analyze-trade-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:12px;border:1px solid rgba(148,163,184,.14);overflow:hidden}
         .light-theme .nte-analyze-trade-summary{border-color:rgba(15,23,42,.09)}
         .nte-analyze-trade-stat{display:flex;flex-direction:column;gap:3px;padding:12px 14px;min-width:0}
@@ -471,6 +476,19 @@
       return '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 10h10"/></svg>';
     }
 
+    // Shown above every result: the service's verdicts are unreliable.
+    function render_caution() {
+      return `
+        <div class="nte-analyze-trade-caution" role="note">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+          <div>
+            <strong>This analysis is often very wrong.</strong>
+            <span>It comes from an outside AI service. Check the values yourself before you accept or decline.</span>
+          </div>
+        </div>
+      `;
+    }
+
     function render_credit() {
       let void_logo = get_runtime_url("assets/void-logo.png");
       return `
@@ -650,6 +668,7 @@
       panel.innerHTML = `
         ${render_topbar()}
         <div class="nte-analyze-trade-body">
+          ${render_caution()}
           <div class="nte-analyze-trade-verdict ${tone}">
             <div class="nte-analyze-trade-verdict-icon">${icon}</div>
             ${render_verdict_message(message, action)}

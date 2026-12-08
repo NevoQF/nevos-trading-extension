@@ -22,7 +22,7 @@ If you turn on RoUtility trade ads, the extension posts the ad you build to rout
 
 ## Trade history and analysis
 
-If trade history or trade analysis features are used, trade-related data may be sent to nevos-extension.com endpoints so the feature can evaluate or store trade information. These requests are used to provide the requested extension features.
+If trade history or trade analysis features are used, trade-related data may be sent to nevos-extension.com endpoints so the feature can evaluate or store trade information. These requests are used to provide the requested extension features. Item history comes from RoUtility's public trade tracker: our server asks it using only the item or copy id, and does not pass on your account or IP address.
 
 ## Problem reports
 

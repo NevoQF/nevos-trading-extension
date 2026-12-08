@@ -10968,6 +10968,76 @@ body.theme-retro .ta-site-pick.is-active {
   background-size: 14px;
 }
 
+/* Ads composer: rules for random picks. */
+.ta-random-rules {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.ta-random-rules-title,
+.ta-random-blocked-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.ta-random-rules .ta-option-fields {
+  margin-top: 4px;
+}
+
+.ta-random-blocked {
+  margin-top: 12px;
+}
+
+.ta-random-blocked-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.ta-random-blocked-item {
+  padding: 0;
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.ta-random-blocked-item:hover,
+.ta-random-blocked-item:focus-visible {
+  border-color: var(--danger, #ef4444);
+  outline: none;
+}
+
+.ta-random-blocked-add {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px dashed var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ta-random-blocked-add:hover:not(:disabled),
+.ta-random-blocked-add:focus-visible {
+  border-color: var(--bg-toggle-on);
+  color: var(--text-primary);
+  outline: none;
+}
+
+.ta-random-blocked-add:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* RoUtility composer: ad comment. */
 .ta-note-field {
   position: relative;
