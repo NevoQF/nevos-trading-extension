@@ -18,6 +18,7 @@
       "shared/trade_ad_notifications_core.js",
       "background/trade_notification_card.js",
       "background/trade_ads.js",
+      "background/wrapped.js",
       "background/trade_ad_notifications.js",
       "background/inbound_trade_webhook_preview.js",
       "background/mass_send.js",
@@ -173,7 +174,6 @@
     {
       "js": [
         "shared/browser_compat.js",
-        "shared/rolimons_item_details.js",
         "content/friends_page.js"
       ],
       "matches": [
@@ -328,7 +328,7 @@
     "clipboardWrite"
   ],
   "short_name": "Nevos Trade",
-  "version": "3.10.61",
+  "version": "3.10.62",
   "web_accessible_resources": [
     {
       "matches": [

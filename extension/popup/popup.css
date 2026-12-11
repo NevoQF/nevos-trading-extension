@@ -571,6 +571,223 @@ body.nte-lite .header-version {
   margin-bottom: 0;
 }
 
+/* Trading Wrapped: seasonal banner on the Settings tab. */
+.wrapped-banner-root:empty {
+  display: none;
+}
+
+/* Mona Sans (OFL, see assets/fonts/MonaSans-LICENSE.txt), the Wrapped page's typeface. Only its own
+   banner and link use it here, so it is not loaded until one of them is on screen. */
+@font-face {
+  font-family: "Mona Sans";
+  font-style: normal;
+  font-weight: 200 900;
+  font-stretch: 75% 125%;
+  font-display: swap;
+  src: url("../assets/fonts/MonaSans-latin.woff2") format("woff2");
+}
+
+@property --wrapped-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+/* The banner keeps its own colours in every theme: it is a poster for the Wrapped page. */
+.wrapped-banner {
+  position: relative;
+  margin-bottom: 10px;
+  padding: 1.5px;
+  border-radius: 16px;
+  background: conic-gradient(from var(--wrapped-angle), #8f7bff, #f5f3ff, #d16bff, #4db5ff, #8f7bff);
+  animation: wrapped-banner-edge 8s linear infinite;
+}
+
+.wrapped-banner-open {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: end;
+  gap: 12px;
+  width: 100%;
+  padding: 13px 14px 12px;
+  border: 0;
+  border-radius: 14.5px;
+  background: #0a0914;
+  color: #f5f3ff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.wrapped-banner-open:active {
+  transform: scale(0.985);
+}
+
+.wrapped-banner-glow {
+  position: absolute;
+  inset: -20%;
+  background:
+    radial-gradient(130px 90px at 16% 18%, rgba(143, 123, 255, 0.6), transparent 70%),
+    radial-gradient(150px 100px at 84% 96%, rgba(209, 107, 255, 0.45), transparent 70%),
+    radial-gradient(120px 80px at 62% 0%, rgba(77, 181, 255, 0.32), transparent 70%);
+  animation: wrapped-banner-drift 9s ease-in-out infinite alternate;
+}
+
+.wrapped-banner-copy {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-family: "Mona Sans", "Plus Jakarta Sans", sans-serif;
+}
+
+.wrapped-banner-eyebrow {
+  font-size: 9.5px;
+  font-weight: 650;
+  font-stretch: 80%;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(245, 243, 255, 0.72);
+}
+
+.wrapped-banner-year {
+  margin: 5px 0 5px;
+  font-size: 36px;
+  font-weight: 850;
+  font-stretch: 125%;
+  letter-spacing: -0.04em;
+  line-height: 0.9;
+  color: transparent;
+  background: linear-gradient(180deg, #fff 35%, #cbbfff);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.wrapped-banner-line {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: rgba(245, 243, 255, 0.74);
+}
+
+.wrapped-banner-bars {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2.5px;
+  height: 34px;
+}
+
+.wrapped-banner-bars i {
+  width: 2.5px;
+  height: var(--h, 50%);
+  border-radius: 2px;
+  background: linear-gradient(180deg, #b8a9ff, #4db5ff);
+  transform-origin: center;
+  animation: wrapped-banner-beat 1.5s ease-in-out var(--d, 0s) infinite alternate;
+}
+
+.wrapped-banner-cta {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 5px 5px 13px;
+  border-radius: 999px;
+  background: #f5f3ff;
+  color: #0b0a14;
+  font-family: "Mona Sans", "Plus Jakarta Sans", sans-serif;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.wrapped-banner-cta-icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding-left: 1px;
+  border-radius: 50%;
+  background: #0b0a14;
+  color: #f5f3ff;
+  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.wrapped-banner-open:hover .wrapped-banner-cta-icon {
+  transform: translateX(2px) scale(1.07);
+}
+
+.wrapped-banner-close {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(245, 243, 255, 0.72);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.wrapped-banner-close:hover {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+
+@keyframes wrapped-banner-edge {
+  to {
+    --wrapped-angle: 360deg;
+  }
+}
+
+@keyframes wrapped-banner-drift {
+  to {
+    transform: translate(6%, -5%) scale(1.08);
+  }
+}
+
+@keyframes wrapped-banner-beat {
+  to {
+    transform: scaleY(0.35);
+  }
+}
+
+/* The same poster, small, on the About tab. */
+.about-group-mark.about-wrapped-mark {
+  border: 0;
+  background: linear-gradient(135deg, #8f7bff, #d16bff 60%, #4db5ff);
+  color: #fff;
+  font-family: "Mona Sans", "Plus Jakarta Sans", sans-serif;
+  font-size: 13px;
+  font-weight: 850;
+  font-stretch: 120%;
+  letter-spacing: -0.03em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wrapped-banner,
+  .wrapped-banner-glow,
+  .wrapped-banner-bars i {
+    animation: none;
+  }
+}
+
+button.about-group-link {
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
 .options-search-wrap {
   padding: 0 0 10px;
 }
@@ -1690,6 +1907,39 @@ body.nte-lite .header-version {
   font-size: 11px;
   color: var(--text-muted);
   line-height: 1.3;
+}
+
+.about-wrapped-goal {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.about-wrapped-goal[hidden] {
+  display: none;
+}
+
+.about-group-copy .about-wrapped-goal-text {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.about-wrapped-goal-track {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.about-wrapped-goal-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #8f7bff, #36e3a2);
 }
 
 .about-group-arrow {
@@ -6074,6 +6324,10 @@ body.is-tradeads-tab .popup {
   line-height: 1.4;
 }
 
+.ta-notif-settings-section > .ta-notif-settings-field {
+  margin-top: 8px;
+}
+
 .ta-notif-settings-hint {
   margin: 7px 0 0;
   color: var(--text-muted);
@@ -6090,8 +6344,34 @@ body.is-tradeads-tab .popup {
   padding: 8px 0;
 }
 
-.ta-notif-settings-toggle-row + .ta-notif-settings-row {
+.ta-notif-settings-toggle-row + .ta-notif-settings-row,
+.ta-notif-settings-row + .ta-notif-settings-row {
   border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.ta-notif-settings-row select {
+  flex-shrink: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  height: 26px;
+  padding: 0 26px 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background-color: var(--bg-secondary);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa0b4' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 12px;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ta-notif-settings-io {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .ta-notif-settings-toggle-row span,
@@ -8264,6 +8544,11 @@ body.is-tradeads-tab .popup {
   text-align: center;
 }
 
+/* Room for four digits (up to 1000). */
+#ms-skip-richest {
+  width: 66px;
+}
+
 .ms-config-row-control input:focus {
   outline: none;
   border-color: color-mix(in srgb, var(--accent, #5b8def) 55%, var(--border));
@@ -8487,6 +8772,67 @@ body.is-tradeads-tab .popup {
   display: flex;
   justify-content: center;
   margin: 2px 0 6px;
+}
+
+/* The 2-step setting can't work with Mass Sending: what to change, before anything is set up. */
+.ms-2sv-notice {
+  margin: 0 0 12px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, #f5b041 48%, var(--border));
+  background: color-mix(in srgb, #f5b041 11%, var(--bg-secondary));
+}
+
+.ms-2sv-title {
+  font-size: 13px;
+  font-weight: 800;
+  margin: 0 0 4px;
+}
+
+.ms-2sv-copy {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin: 0 0 10px;
+  line-height: 1.45;
+}
+
+.ms-2sv-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ms-2sv-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 9px;
+  background: var(--accent, #3d7eff);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.ms-2sv-recheck {
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.ms-2sv-link:focus-visible,
+.ms-2sv-recheck:focus-visible {
+  outline: 2px solid var(--accent, #3d7eff);
+  outline-offset: 2px;
 }
 
 .ms-2fa-box {

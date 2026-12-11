@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated: Nov 28, 2026
+Last updated: Dec 11, 2026
 
 The extension is designed to run in the browser and keep ordinary settings and feature state in local browser extension storage.
 
@@ -16,13 +16,17 @@ If you choose to save a 2FA secret, it is stored in your browser extension stora
 
 The extension contacts Roblox, Rolimons, Routility, and nevos-extension.com APIs over HTTPS to provide item values, trade analysis, item proof lookup, trade history features, update checks, and related extension functionality.
 
+## Trading Wrapped
+
+Trading Wrapped works out your year in your browser. When you open it, the extension reads your completed trades for the year and your Robux totals for the last 12 months from Roblox, and your public Rolimons profile and Rolimons' public leaderboard. The year's trades are saved in the extension's browser storage so later visits are quick; "Delete the saved copy" on the recap removes them. A goal you set for next year is kept in extension storage. None of this is sent to nevos-extension.com. "Compare with a friend" looks up only the username you type, on Roblox and Rolimons.
+
 ## RoUtility trade ads
 
 If you turn on RoUtility trade ads, the extension posts the ad you build to routility.io using your own RoUtility sign-in in this browser, reads your RoUtility ads to respect its posting limits, and removes the previous ad it posted. The extension never signs in to RoUtility for you.
 
 ## Trade history and analysis
 
-If trade history or trade analysis features are used, trade-related data may be sent to nevos-extension.com endpoints so the feature can evaluate or store trade information. These requests are used to provide the requested extension features. Item history comes from RoUtility's public trade tracker: our server asks it using only the item or copy id, and does not pass on your account or IP address.
+If trade history or trade analysis features are used, trade-related data may be sent to nevos-extension.com endpoints so the feature can evaluate or store trade information. Values shown next to traders and friends are looked up through nevos-extension.com using their Roblox user ids. These requests are used to provide the requested extension features. Item history comes from RoUtility's public trade tracker: our server asks it using only the item or copy id, and does not pass on your account or IP address.
 
 ## Problem reports
 

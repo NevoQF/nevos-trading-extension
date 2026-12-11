@@ -39,6 +39,10 @@ function trade_ad_notif_default_state() {
     dismissedTrades: [],
     ignoreProjecteds: false,
     hideRepeatAds: false,
+    includeAddsAds: false,
+    // 0 = off; otherwise traders with this many trade ads or more are hidden (100, 1000 or 10000).
+    hideAdTier: 0,
+    posterAdTiers: {},
     disabledWantItemIds: [],
     watchableItemCount: 0,
     feedScanOffset: 0,
@@ -51,6 +55,14 @@ function trade_ad_notif_default_state() {
     lastScannedCreatedAt: 0,
     minOverpayAmount: TradeAdNotificationsCore.OVERPAY_DEFAULT_MIN_DIFF,
     minOverpayPercent: TradeAdNotificationsCore.OVERPAY_DEFAULT_MIN_PERCENT,
+    // Discord: new alerts also go to this webhook, with an optional ping. webhookSentAdIds keeps each ad
+    // to one message; webhookLastError is shown in Alert Settings.
+    webhookEnabled: false,
+    webhookUrl: "",
+    webhookPing: false,
+    webhookDiscordId: "",
+    webhookSentAdIds: [],
+    webhookLastError: "",
   };
 }
 
@@ -267,6 +279,9 @@ async function trade_ad_notif_load_state() {
   );
   state.ignoreProjecteds = state.ignoreProjecteds === true;
   state.hideRepeatAds = state.hideRepeatAds === true;
+  state.includeAddsAds = state.includeAddsAds === true;
+  state.hideAdTier = trade_ad_notif_normalize_hide_ad_tier(state.hideAdTier);
+  if (!state.posterAdTiers || typeof state.posterAdTiers !== "object") state.posterAdTiers = {};
   return state;
 }
 
@@ -292,8 +307,12 @@ function trade_ad_notif_match_options(state) {
   return {
     ...trade_ad_notif_normalize_thresholds(state),
     ignoreProjecteds: state?.ignoreProjecteds === true,
+    includeAdds: state?.includeAddsAds === true,
   };
 }
+
+// Imported ignore lists run longer than hand-typed ones.
+const trade_ad_notif_max_ignored_users = 1000;
 
 function trade_ad_notif_normalize_ignored_users(input) {
   let out = [];
@@ -307,7 +326,7 @@ function trade_ad_notif_normalize_ignored_users(input) {
     seen.add(key);
     out.push(value);
   }
-  return out.slice(0, 200);
+  return out.slice(0, trade_ad_notif_max_ignored_users);
 }
 
 function trade_ad_notif_ignored_user_set(ignored_users) {
@@ -483,8 +502,83 @@ function trade_ad_notif_filter_repeat_ads(matches) {
   });
 }
 
+const trade_ad_notif_ad_tiers = [100, 1000, 10000];
+const trade_ad_notif_tier_batch = 30;
+const trade_ad_notif_tier_retry_ms = 60 * 1000;
+// Trader id -> when its tier was last asked for, so an id the server had no answer for waits before the next ask.
+let trade_ad_notif_tier_asked_at = new Map();
+
+function trade_ad_notif_normalize_hide_ad_tier(value) {
+  let tier = Number(value);
+  return trade_ad_notif_ad_tiers.includes(tier) ? tier : 0;
+}
+
+// Hides traders whose RoliBadges show the chosen number of trade ads or more. A trader with no known tier stays.
+function trade_ad_notif_filter_matches_by_ad_tier(matches, state) {
+  let list = Array.isArray(matches) ? matches : [];
+  let min_tier = trade_ad_notif_normalize_hide_ad_tier(state?.hideAdTier);
+  if (!min_tier) return list;
+  let tiers = state?.posterAdTiers || {};
+  return list.filter((match) => !(Number(tiers[String(match?.userId)]) >= min_tier));
+}
+
+// Puts tiers onto a state, keeping only traders still in its list, so the map stays as small as the list.
+function trade_ad_notif_merge_poster_tiers(state, tiers) {
+  let live = new Set((state.matches || []).map((match) => String(match?.userId ?? "")));
+  let merged = { ...(state.posterAdTiers || {}), ...(tiers || {}) };
+  state.posterAdTiers = Object.fromEntries(Object.entries(merged).filter(([id]) => live.has(id)));
+}
+
+// Looks up missing tiers for `state`, then writes only the tiers onto fresh storage. The lookup takes
+// seconds, and nothing saved meanwhile (alerts switched off, a poll, a Clear) may be overwritten.
+async function trade_ad_notif_save_new_poster_tiers(state, max_batches) {
+  if (!(await trade_ad_notif_load_poster_tiers(state, max_batches).catch(() => false))) return state;
+  let fresh = await trade_ad_notif_load_state();
+  trade_ad_notif_merge_poster_tiers(fresh, state.posterAdTiers);
+  await trade_ad_notif_save_state(fresh);
+  return fresh;
+}
+
+// Fills state.posterAdTiers for shown traders that have no tier yet. Returns true when something was added.
+async function trade_ad_notif_load_poster_tiers(state, max_batches = 1) {
+  if (!trade_ad_notif_normalize_hide_ad_tier(state?.hideAdTier)) return false;
+  if (typeof fetch_player_ad_tiers !== "function") return false;
+  let shown = trade_ad_notif_filter_shown_matches(state);
+  let tiers = { ...(state.posterAdTiers || {}) };
+  let added = false;
+  for (let batch = 0; batch < max_batches; batch++) {
+    let now = Date.now();
+    let ids = [];
+    for (let match of shown) {
+      let id = String(match?.userId ?? "");
+      if (!/^\d+$/.test(id) || tiers[id] != null || ids.includes(id)) continue;
+      if (now - (trade_ad_notif_tier_asked_at.get(id) || 0) < trade_ad_notif_tier_retry_ms) continue;
+      ids.push(id);
+      if (ids.length >= trade_ad_notif_tier_batch) break;
+    }
+    if (!ids.length) break;
+    if (trade_ad_notif_tier_asked_at.size > 2000) trade_ad_notif_tier_asked_at.clear();
+    for (let id of ids) trade_ad_notif_tier_asked_at.set(id, now);
+    let res = await fetch_player_ad_tiers(ids).catch(() => null);
+    let answered = 0;
+    for (let id of ids) {
+      let tier = res?.players?.[id];
+      if (tier == null) continue;
+      tiers[id] = Number(tier) || 0;
+      answered += 1;
+    }
+    if (!answered) break;
+    added = true;
+  }
+  if (added) trade_ad_notif_merge_poster_tiers(state, tiers);
+  return added;
+}
+
 function trade_ad_notif_filter_matches(state) {
-  let matches = trade_ad_notif_filter_shown_matches(state);
+  let matches = trade_ad_notif_filter_matches_by_ad_tier(
+    trade_ad_notif_filter_shown_matches(state),
+    state,
+  );
   return state?.hideRepeatAds === true ? trade_ad_notif_filter_repeat_ads(matches) : matches;
 }
 
@@ -507,6 +601,7 @@ function trade_ad_notif_state_for_ui(state) {
   return {
     ...state,
     matches: trade_ad_notif_filter_matches(state),
+    webhookSentAdIds: undefined,
   };
 }
 
@@ -1122,6 +1217,8 @@ async function trade_ad_notif_commit_poll(
       fresh.dismissedTrades,
     );
   }
+  // Tiers another path saved while this poll ran are kept; the poll only adds its own.
+  trade_ad_notif_merge_poster_tiers(fresh, state.posterAdTiers);
   await trade_ad_notif_save_state(fresh);
   return fresh;
 }
@@ -1270,11 +1367,237 @@ async function trade_ad_notif_poll_once(options) {
     if (scanned_any && max_created > Number(state.lastScannedCreatedAt || 0)) {
       state.lastScannedCreatedAt = max_created;
     }
+    await trade_ad_notif_load_poster_tiers(state, 2).catch(() => {});
     state.lastPollAt = Date.now();
-    return await trade_ad_notif_commit_poll(state);
+    let saved = await trade_ad_notif_commit_poll(state);
+    await trade_ad_notif_send_webhook(saved).catch(() => {});
+    return saved;
   } finally {
     trade_ad_notif_poll_in_flight = false;
   }
+}
+
+// ---- Discord webhook ------------------------------------------------------------------------------
+// New alerts go to the user's webhook a few at a time, each ad once. Only ads posted in the last
+// trade_ad_notif_webhook_fresh_ms count: a rescan after a settings change finds older ads, and those must
+// not flood the channel. Text from ads (names, items) is escaped, and only the user's own ID can be pinged.
+const trade_ad_notif_webhook_fresh_ms = 20 * 60 * 1000;
+const trade_ad_notif_webhook_per_message = 5;
+const trade_ad_notif_webhook_messages_per_poll = 2;
+const trade_ad_notif_webhook_sent_max = 3000;
+const trade_ad_notif_webhook_retry_max_ms = 10000;
+const trade_ad_notif_webhook_name = "Nevos Trading Extension";
+const trade_ad_notif_webhook_avatar = "https://nevos-extension.com/assets/logo-thumb.png?v=2";
+const trade_ad_notif_webhook_colour = 5763719;
+
+// A posting time that can be trusted: between 2015 and a day from now, else 0.
+function trade_ad_notif_created_ms(match) {
+  let ms = trade_ad_notif_ad_created_at_seconds(match) * 1000;
+  return ms > 1.42e12 && ms < Date.now() + 86400000 ? ms : 0;
+}
+
+function trade_ad_notif_short(n) {
+  let value = Math.max(0, Number(n) || 0);
+  let trim = (x, digits) => String(Number(x.toFixed(digits)));
+  if (value >= 1e9) return `${trim(value / 1e9, 1)}B`;
+  if (value >= 1e6) return `${trim(value / 1e6, value >= 1e8 ? 0 : 1)}M`;
+  if (value >= 1e3) return `${trim(value / 1e3, value >= 1e5 ? 0 : 1)}K`;
+  return String(Math.round(value));
+}
+
+// Text from Roblox or Rolimons, safe in Discord markdown: no control or direction characters, markdown and
+// link brackets escaped, and @ broken so nothing reads as a mention.
+function trade_ad_notif_discord_text(value, max = 120) {
+  return String(value ?? "")
+    .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, "")
+    .slice(0, max)
+    .replace(/([\\*_~`|>#\[\]()<:-])/g, "\\$1")
+    .replace(/@/g, "@\u200b");
+}
+
+function trade_ad_notif_webhook_settings(state) {
+  let url = normalize_inbound_trade_notification_webhook_url(state?.webhookUrl);
+  if (!state?.webhookEnabled || !url) return null;
+  let discord_id = normalize_inbound_trade_notification_discord_id(state.webhookDiscordId);
+  return { url, ping: state.webhookPing === true && !!discord_id, discord_id };
+}
+
+// Avatars, values and ad counts of the traders in a batch; every part is optional.
+async function trade_ad_notif_webhook_people(matches) {
+  let ids = [...new Set(matches.map((m) => String(Number(m.userId) || "")).filter((id) => /^\d+$/.test(id)))];
+  let avatars = {};
+  let tiers = { players: {}, values: {} };
+  await Promise.all([
+    fetch_with_timeout(
+      `https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${ids.join(",")}&size=150x150&format=Png&isCircular=false`,
+      { credentials: "omit" },
+      8000,
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => {
+        for (let row of body?.data || []) {
+          let url = String(row?.imageUrl || "");
+          if (row?.state === "Completed" && /^https:\/\/[a-z0-9.-]+\.rbxcdn\.com\//i.test(url)) avatars[String(row.targetId)] = url;
+        }
+      })
+      .catch(() => {}),
+    typeof fetch_player_ad_tiers === "function"
+      ? fetch_player_ad_tiers(ids).then((res) => (tiers = res || tiers)).catch(() => {})
+      : null,
+  ]);
+  return { avatars, tiers };
+}
+
+// Embed titles take no links or mentions: they only lose control characters, so no escape marks show.
+function trade_ad_notif_plain_text(value, max) {
+  return String(value ?? "")
+    .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
+}
+
+function trade_ad_notif_webhook_embed(match, people) {
+  let user_id = Number(match.userId) || 0;
+  let raw_name = match.username || `User ${user_id}`;
+  let raw_wanted = match.wantedItem?.name || match.wantedItem?.acronym || "your item";
+  let name = trade_ad_notif_discord_text(raw_name, 40);
+  let wanted = trade_ad_notif_discord_text(raw_wanted, 80);
+  let offer = (Array.isArray(match.offerItems) ? match.offerItems : [])
+    .slice(0, 8)
+    .map((item) => `${trade_ad_notif_discord_text(item.name || item.acronym || "Item", 60)} (${trade_ad_notif_short(item.value)})`);
+  if (Number(match.haveRobux) > 0) offer.push(`R$ ${trade_ad_notif_short(match.haveRobux)}`);
+  let value = Number(people.tiers?.values?.[String(user_id)]);
+  let tier = Number(people.tiers?.players?.[String(user_id)]) || 0;
+  let created_s = Math.floor(trade_ad_notif_created_ms(match) / 1000);
+  let trader = [
+    `[${name}](https://www.roblox.com/users/${user_id}/profile)`,
+    Number.isFinite(value) && value > 0 ? `value ${trade_ad_notif_short(value)}` : "",
+    tier > 0 ? `${tier.toLocaleString("en-US")}+ ads` : "",
+    `[Rolimons](https://www.rolimons.com/player/${user_id})`,
+  ].filter(Boolean);
+  let lines = [
+    `**+${trade_ad_notif_short(match.overpayAmount)} (+${Math.round(Number(match.overpayPercent) || 0)}%)** for your **${wanted}** (${trade_ad_notif_short(match.wantTotal)})`,
+    `**They offer:** ${offer.join(", ") || "items"} = **${trade_ad_notif_short(match.haveTotal)}**`,
+    `**Trader:** ${trader.join(" · ")}`,
+    `[Send a trade](https://www.roblox.com/users/${user_id}/trade)${created_s ? ` · posted <t:${created_s}:R>` : ""}`,
+  ];
+  let embed = {
+    title: `${trade_ad_notif_plain_text(raw_name, 40)} wants your ${trade_ad_notif_plain_text(raw_wanted, 80)}`.slice(0, 250),
+    url: `https://www.roblox.com/users/${user_id}/trade`,
+    description: lines.join("\n").slice(0, 3800),
+    color: trade_ad_notif_webhook_colour,
+    footer: { text: "Trade ad alert" },
+  };
+  if (created_s) embed.timestamp = new Date(created_s * 1000).toISOString();
+  let avatar = people.avatars?.[String(user_id)];
+  if (avatar) embed.thumbnail = { url: avatar };
+  return embed;
+}
+
+function trade_ad_notif_webhook_payload(matches, people, settings, lead) {
+  let count = matches.length;
+  let text = lead || `**${count} new trade ad${count === 1 ? "" : "s"}** for your items`;
+  return {
+    username: trade_ad_notif_webhook_name,
+    avatar_url: trade_ad_notif_webhook_avatar,
+    content: settings.ping ? `<@${settings.discord_id}> ${text}` : text,
+    allowed_mentions: settings.ping ? { parse: [], users: [settings.discord_id] } : { parse: [] },
+    embeds: matches.map((match) => trade_ad_notif_webhook_embed(match, people)),
+  };
+}
+
+function trade_ad_notif_webhook_error(status, timed_out) {
+  if (timed_out) return "Discord didn't answer in time.";
+  if (status === 429) return "Discord is rate limiting this webhook. Alerts will go out on the next check.";
+  if (status === 401 || status === 403 || status === 404) return `Discord rejected the webhook (HTTP ${status}). Paste a new webhook link in Alert Settings.`;
+  if (status) return `Discord returned HTTP ${status}.`;
+  return "Couldn't reach Discord.";
+}
+
+async function trade_ad_notif_post_webhook(url, payload) {
+  let timed_out = false;
+  let send = () =>
+    fetch_with_timeout(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }, 20000).catch((err) => {
+      timed_out = err?.name === "TimeoutError";
+      return null;
+    });
+  let res = await send();
+  if (res?.status === 429) {
+    let wait = typeof get_discord_retry_delay_ms === "function" ? await get_discord_retry_delay_ms(res) : 2000;
+    if (wait <= trade_ad_notif_webhook_retry_max_ms) {
+      await trade_ad_notif_sleep(wait);
+      res = await send();
+    }
+  }
+  if (res?.ok) return { ok: true };
+  let status = res?.status || 0;
+  return { ok: false, status, error: trade_ad_notif_webhook_error(status, timed_out) };
+}
+
+// Sends what is new since the last check. Only the webhook's own fields are written back, onto a fresh
+// copy of the state, so a dismiss or settings change made meanwhile is kept. A webhook Discord says is
+// gone (401, 403, 404) is turned off.
+async function trade_ad_notif_send_webhook(state) {
+  let settings = trade_ad_notif_webhook_settings(state);
+  if (!state?.enabled || !settings) return;
+  let sent = new Set((state.webhookSentAdIds || []).map(String));
+  // "Now" by the feed's own clock (the server stamps it), so a computer clock that is off doesn't stop sending.
+  let now = Number(state.lastFeedFetchedAt) || Date.now();
+  let fresh = trade_ad_notif_filter_matches(state)
+    .filter((m) => m?.adId != null && !sent.has(String(m.adId)) && trade_ad_notif_created_ms(m) > 0 && now - trade_ad_notif_created_ms(m) <= trade_ad_notif_webhook_fresh_ms)
+    .sort((a, b) => trade_ad_notif_created_ms(a) - trade_ad_notif_created_ms(b))
+    .slice(0, trade_ad_notif_webhook_per_message * trade_ad_notif_webhook_messages_per_poll);
+  if (!fresh.length) return;
+  let people = await trade_ad_notif_webhook_people(fresh);
+  let delivered = [];
+  let failure = null;
+  for (let i = 0; i < fresh.length; i += trade_ad_notif_webhook_per_message) {
+    let batch = fresh.slice(i, i + trade_ad_notif_webhook_per_message);
+    let res = await trade_ad_notif_post_webhook(settings.url, trade_ad_notif_webhook_payload(batch, people, settings));
+    if (!res.ok) {
+      failure = res;
+      break;
+    }
+    delivered.push(...batch.map((m) => String(m.adId)));
+  }
+  let latest = await trade_ad_notif_load_state();
+  latest.webhookSentAdIds = [...new Set([...(latest.webhookSentAdIds || []).map(String), ...delivered])].slice(-trade_ad_notif_webhook_sent_max);
+  // The user may have saved a new link while this send was out: the old link's failure is not about it.
+  if (normalize_inbound_trade_notification_webhook_url(latest.webhookUrl) === settings.url) {
+    latest.webhookLastError = failure ? failure.error : "";
+    if ([401, 403, 404].includes(failure?.status)) latest.webhookEnabled = false;
+  }
+  await trade_ad_notif_save_state(latest);
+}
+
+// The Test button in Alert Settings: the newest alert (or a sample) sent with the settings on screen.
+async function trade_ad_notif_test_webhook(message) {
+  let settings = trade_ad_notif_webhook_settings({
+    webhookEnabled: true,
+    webhookUrl: message?.webhookUrl,
+    webhookPing: message?.webhookPing === true,
+    webhookDiscordId: message?.webhookDiscordId,
+  });
+  if (!settings) return { ok: false, error: "Paste a Discord webhook link first (Server Settings → Integrations → Webhooks)." };
+  if (message?.webhookPing === true && !settings.ping) return { ok: false, error: "Enter your Discord user ID to be pinged, or turn Ping me off." };
+  let state = await trade_ad_notif_load_state();
+  let match = trade_ad_notif_filter_matches(state)[0] || {
+    adId: 0,
+    createdAt: Math.floor(Date.now() / 1000),
+    username: "Roblox",
+    userId: 1,
+    wantedItem: { name: "Dominus Empyreus", value: 70000000 },
+    offerItems: [{ name: "Dominus Frigidus", value: 60000000 }, { name: "Valkyrie Helm", value: 12000000 }],
+    haveRobux: 0,
+    haveTotal: 72000000,
+    wantTotal: 70000000,
+    overpayAmount: 2000000,
+    overpayPercent: 3,
+  };
+  let people = await trade_ad_notif_webhook_people([match]);
+  let res = await trade_ad_notif_post_webhook(settings.url, trade_ad_notif_webhook_payload([match], people, settings, "**Test alert** from your trade ad notifications"));
+  return res.ok ? { ok: true } : { ok: false, error: res.error };
 }
 
 async function trade_ad_notif_ensure_alarm() {
@@ -1313,6 +1636,8 @@ function trade_ad_notif_handle_message(message, respond) {
       state.disabledWantItemIds = trade_ad_notif_normalize_disabled_want_items(
         state.disabledWantItemIds,
       );
+      // New traders get their ad tier here.
+      state = await trade_ad_notif_save_new_poster_tiers(state, 1);
       respond({ ok: true, state: trade_ad_notif_state_for_ui(state) });
     })().catch((err) => {
       respond({ ok: false, error: err?.message || String(err) });
@@ -1353,9 +1678,13 @@ function trade_ad_notif_handle_message(message, respond) {
       );
       state.ignoreProjecteds = prev.ignoreProjecteds === true;
       state.hideRepeatAds = prev.hideRepeatAds === true;
+      state.includeAddsAds = prev.includeAddsAds === true;
+      state.hideAdTier = trade_ad_notif_normalize_hide_ad_tier(prev.hideAdTier);
       state.disabledWantItemIds = trade_ad_notif_normalize_disabled_want_items(
         prev.disabledWantItemIds,
       );
+      // Clearing the list keeps the Discord settings, and what was already sent stays sent.
+      for (let key of ["webhookEnabled", "webhookUrl", "webhookPing", "webhookDiscordId", "webhookSentAdIds"]) state[key] = prev[key];
       await trade_ad_notif_save_state(state);
       respond({ ok: true, state: trade_ad_notif_state_for_ui(state) });
     })();
@@ -1519,6 +1848,12 @@ function trade_ad_notif_handle_message(message, respond) {
     return true;
   }
 
+  if (message?.type === "trade_ad_notifications_test_webhook") {
+    trade_ad_notif_test_webhook(message)
+      .then(respond, (err) => respond({ ok: false, error: err?.message || String(err) }));
+    return true;
+  }
+
   if (message?.type === "trade_ad_notifications_set_settings") {
     (async () => {
       let prev = await trade_ad_notif_load_state();
@@ -1540,11 +1875,29 @@ function trade_ad_notif_handle_message(message, respond) {
         dismissedTrades: dismissed,
         ignoreProjecteds: ignore_projecteds,
         hideRepeatAds: message.hideRepeatAds != null ? message.hideRepeatAds === true : prev.hideRepeatAds === true,
+        includeAddsAds: message.includeAddsAds != null ? message.includeAddsAds === true : prev.includeAddsAds === true,
+        hideAdTier: trade_ad_notif_normalize_hide_ad_tier(
+          message.hideAdTier != null ? message.hideAdTier : prev.hideAdTier,
+        ),
       };
+      // Discord: a link that isn't a Discord webhook turns it off; a ping needs a valid user ID.
+      let webhook_url = normalize_inbound_trade_notification_webhook_url(message.webhookUrl != null ? message.webhookUrl : prev.webhookUrl);
+      let discord_id = normalize_inbound_trade_notification_discord_id(message.webhookDiscordId != null ? message.webhookDiscordId : prev.webhookDiscordId);
+      next.webhookUrl = webhook_url;
+      next.webhookDiscordId = discord_id;
+      next.webhookEnabled = (message.webhookEnabled != null ? message.webhookEnabled === true : prev.webhookEnabled === true) && !!webhook_url;
+      next.webhookPing = (message.webhookPing != null ? message.webhookPing === true : prev.webhookPing === true) && !!discord_id;
+      // Turned on, or pointed somewhere new: start from now. Ads already in the list are not sent.
+      if (next.webhookEnabled && (!prev.webhookEnabled || prev.webhookUrl !== webhook_url)) {
+        next.webhookSentAdIds = trade_ad_notif_filter_matches(prev).map((m) => String(m.adId)).slice(-trade_ad_notif_webhook_sent_max);
+        next.webhookLastError = "";
+      }
+      // Each of these changes which ads match, so the feed is scanned again.
       let thresholds_changed =
         prev.minOverpayAmount !== next.minOverpayAmount ||
         prev.minOverpayPercent !== next.minOverpayPercent ||
-        prev.ignoreProjecteds !== next.ignoreProjecteds;
+        prev.ignoreProjecteds !== next.ignoreProjecteds ||
+        prev.includeAddsAds !== next.includeAddsAds;
       if (thresholds_changed) {
         trade_ad_notif_reset_scan_progress(next);
         if (next.enabled) next.lastPollAt = Date.now();
@@ -1563,7 +1916,9 @@ function trade_ad_notif_handle_message(message, respond) {
         respond({ ok: true, state: trade_ad_notif_state_for_ui(state) });
         return;
       }
-      respond({ ok: true, state: trade_ad_notif_state_for_ui(next) });
+      // After the save: the lookup is slow and must not hold a stale copy of the state.
+      let saved = await trade_ad_notif_save_new_poster_tiers(next, 2);
+      respond({ ok: true, state: trade_ad_notif_state_for_ui(saved) });
     })().catch((err) => {
       respond({ ok: false, error: err?.message || String(err) });
     });

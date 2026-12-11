@@ -1488,13 +1488,69 @@
     el.style.setProperty("pointer-events", "auto", "important");
     el.style.setProperty("isolation", "isolate", "important");
   }
+  // The extension's owner gets a small badge next to their name, seen by everyone with the extension.
+  var NTE_OWNER_USER_ID = 164264610;
+  var OWNER_BADGE_CLASS = "nte-owner-badge";
+
+  function ensure_owner_badge_styles() {
+    if (document.getElementById("nte-owner-badge-style")) return;
+    let style = document.createElement("style");
+    style.id = "nte-owner-badge-style";
+    style.textContent = `
+      .${OWNER_BADGE_CLASS}{position:relative;display:inline-flex;align-items:center;gap:5px;flex-shrink:0;height:22px;margin-left:6px;padding:0 9px 0 3px;border:1px solid transparent;border-radius:999px;background:linear-gradient(135deg,#1c1740,#2c2166) padding-box,linear-gradient(115deg,#9d86ff,#eeeaff 50%,#4db5ff) border-box;color:#f3f0ff!important;font-family:inherit;font-size:11px;font-weight:800;line-height:1;letter-spacing:.08em;text-transform:uppercase;text-decoration:none!important;white-space:nowrap;overflow:hidden;isolation:isolate;box-shadow:0 2px 10px rgba(124,92,255,.32);transition:transform .2s cubic-bezier(.16,1,.3,1),box-shadow .2s ease}
+      .${OWNER_BADGE_CLASS}:hover{transform:translateY(-1px);box-shadow:0 4px 16px rgba(124,92,255,.5)}
+      .${OWNER_BADGE_CLASS}:focus-visible{outline:2px solid #9d86ff;outline-offset:2px}
+      .${OWNER_BADGE_CLASS} img{display:block;width:16px;height:16px;border-radius:5px}
+      .${OWNER_BADGE_CLASS}::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.42) 50%,transparent 70%);transform:translateX(-110%);animation:nte-owner-shine 1.6s cubic-bezier(.4,0,.2,1) .7s both}
+      .${OWNER_BADGE_CLASS}:hover::after{animation:nte-owner-shine-again 1s cubic-bezier(.4,0,.2,1) both}
+      @keyframes nte-owner-shine{to{transform:translateX(110%)}}
+      @keyframes nte-owner-shine-again{to{transform:translateX(110%)}}
+      @media (prefers-reduced-motion:reduce){.${OWNER_BADGE_CLASS},.${OWNER_BADGE_CLASS}:hover{transition:none;transform:none}.${OWNER_BADGE_CLASS}::after,.${OWNER_BADGE_CLASS}:hover::after{animation:none;opacity:0}}
+    `;
+    document.head.appendChild(style);
+  }
+
+  // On the owner's profile the badge sits after the name (the Rolimons link stays last); on any other
+  // profile it is removed, since the page swaps profiles without reloading.
+  function show_owner_badge(user_id) {
+    let row = document.getElementById("profile-header-title-container-name")?.parentElement;
+    let existing = document.querySelector(`.${OWNER_BADGE_CLASS}`);
+    if (user_id !== NTE_OWNER_USER_ID || !row) {
+      existing?.remove();
+      return;
+    }
+    if (existing?.parentElement === row) return;
+    existing?.remove();
+    ensure_owner_badge_styles();
+    let badge = document.createElement("a");
+    badge.className = OWNER_BADGE_CLASS;
+    badge.href = "https://nevos-extension.com/";
+    badge.target = "_blank";
+    badge.rel = "noopener noreferrer";
+    badge.setAttribute("aria-label", "Owner of Nevos Trading Extension");
+    let logo_url = utils.getURL("assets/icons/logo32.png");
+    if (logo_url) {
+      let logo = document.createElement("img");
+      logo.src = logo_url;
+      logo.alt = "";
+      logo.width = logo.height = 16;
+      badge.appendChild(logo);
+    }
+    let label = document.createElement("span");
+    label.textContent = "Owner";
+    badge.appendChild(label);
+    utils.addTooltip(badge, "Owner of Nevos Trading Extension");
+    row.insertBefore(badge, row.querySelector(".nte-profile-rolimons-link"));
+    utils.initTooltips();
+  }
+
   function assert_profile_dominance() {
     profile_dominance_frame && cancelAnimationFrame(profile_dominance_frame);
     profile_dominance_frame = requestAnimationFrame(() => {
       profile_dominance_frame = null;
       ensure_profile_dominance_styles();
       for (let el of document.querySelectorAll(
-        ".nte-profile-rolimons-link,.user-profile-link,#" +
+        ".nte-profile-rolimons-link,.user-profile-link,.nte-owner-badge,#" +
           PROFILE_SUMMARY_ID +
           ",.nte-discord-link,.nte-inv-hash-serial-btn",
       )) {
@@ -1686,6 +1742,7 @@
           if (!current_user_id) return;
           show_inventory_values(current_user_id);
           profile_links_mod.default();
+          show_owner_badge(current_user_id);
           assert_profile_dominance();
         }
       }, 150);
@@ -1886,6 +1943,7 @@
       profile_links_mod.default();
       add_mobile_trade_button(user_id);
       show_roli_badges(user_id);
+      show_owner_badge(user_id);
       assert_profile_dominance();
       return;
     }

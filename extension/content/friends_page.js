@@ -1,26 +1,55 @@
+// Friends, followers and friend requests: every card shows that person's value under their name, without
+// a click. The numbers are Rolimons', so they never spend the account's trade budget. Cards on screen (or
+// just below it) are asked for together: one call to our server, which looks a page of players up through
+// its proxy pool and keeps the answers for everyone. Players the server can't answer fall back to the
+// worker's own Rolimons lookup, which runs one at a time with back-off.
+//
+// Roblox reuses the cards when the list changes page, so each value row remembers whose value it shows:
+// a row on a card that now shows someone else starts over, and an answer that arrives after the card
+// changed hands is dropped.
 (() => {
   const style_id = "nte-friends-value-style";
   const option_name = "Values on User Pages";
-  const profile_value_mode_key = "profile_value_display_mode";
-  const values_to_use_key = "values_to_use";
-  // inventory: unknown -> pending -> cached (array, or false for private) | failed (not cached, retried on next check); totals cached only when prices loaded
-  const inventory_cache = {};
-  const inventory_pending = {};
-  const totals_cache = {};
-  let rolimons_data = null;
-  let rolimons_loading = null;
-  let routility_data = null;
-  let routility_loading = null;
-  let values_to_use_cache = "rolimons";
+  // Rolimons asked the extension to slow down: ask again this much later, a few times, then give up.
+  const BUSY_RETRY_MS = 20000;
+  const BUSY_RETRIES = 6;
+  // As long as the worker keeps a player lookup.
+  const RESULT_TTL_MS = 15 * 60 * 1000;
+  // Cards this far below the window are looked up before they scroll in.
+  const LOOKAHEAD = "300px";
+  // The most players one server call takes, and how long cards gather before it goes out.
+  const BATCH_MAX = 30;
+  const BATCH_DELAY_MS = 120;
+  // The server answers what it finished within its deadline; the rest is asked again this much later,
+  // a few times, before the worker's own lookup takes over.
+  const SERVER_RETRY_MS = 1500;
+  const SERVER_RETRIES = 2;
+  const LABELS = {
+    loading: "Loading value",
+    busy: "Waiting for Rolimons",
+    none: "No limiteds",
+    private: "Inventory private",
+    terminated: "Account terminated",
+    error: "Value unavailable",
+  };
+
+  // user id -> { kind: "value" | "none" | "private" | "terminated", value, at }. Only final answers.
+  const results = new Map();
+  // user id -> { promise, resolve, tries }: a value asked for and not answered yet
+  const waiting = new Map();
+  // user ids for the next server call
+  const queue = new Set();
+  let flush_timer = 0;
   let enabled = false;
   let sync_timer = null;
-  let click_bound = false;
+  let watcher = null;
 
   function send_message(msg) {
     return new Promise((resolve) => {
       try {
         const result = chrome.runtime.sendMessage(msg, (response) => {
-          resolve(response);
+          // Read, so a message nobody answers (LITE has no server lookup) isn't logged as unchecked.
+          resolve(chrome.runtime.lastError ? null : response);
         });
         if (result && typeof result.then === "function") {
           result.then(resolve, () => resolve(null));
@@ -58,311 +87,120 @@
     );
   }
 
-  async function ensure_rolimons_data() {
-    if (rolimons_data) return rolimons_data;
-    if (rolimons_loading) return rolimons_loading;
-    rolimons_loading = send_message(
-      rolimons_data ? "getDataPeriodic" : "getData",
-    ).then((data) => {
-      if (data) rolimons_data = data;
-      rolimons_loading = null;
-      return rolimons_data;
-    });
-    return rolimons_loading;
+  // The worker's answer as what the card shows. "busy" (Rolimons is pacing us) and "error" are asked again.
+  function read_answer(res) {
+    const at = Date.now();
+    if (!res?.ok) return { kind: res?.error === "rate_limited" ? "busy" : "error", at };
+    if (res.terminated) return { kind: "terminated", at };
+    if (res.privacy_enabled) return { kind: "private", at };
+    const value = Math.max(0, Number(res.value) || 0);
+    return { kind: value > 0 ? "value" : "none", value, at };
   }
 
-  async function ensure_routility_data() {
-    if (routility_data) return routility_data;
-    if (routility_loading) return routility_loading;
-    routility_loading = send_message(
-      routility_data ? "getRoutilityDataPeriodic" : "getRoutilityData",
-    ).then((data) => {
-      if (data) routility_data = data;
-      routility_loading = null;
-      return routility_data;
-    });
-    return routility_loading;
+  // A server answer for one player, or null when the server has none for them (yet).
+  function read_server_answer(res, user_id) {
+    const key = String(user_id);
+    const at = Date.now();
+    const flag = res?.flags?.[key];
+    if (flag === "terminated" || flag === "private") return { kind: flag, at };
+    if (res?.players?.[key] == null) return null;
+    const value = Math.max(0, Number(res.values?.[key]) || 0);
+    return { kind: value > 0 ? "value" : "none", value, at };
   }
 
-  function sync_values_to_use_cache(value) {
-    values_to_use_cache =
-      String(value || "").toLowerCase() === "routility"
-        ? "routility"
-        : "rolimons";
+  function settle(user_id, result) {
+    if (result.kind !== "busy" && result.kind !== "error") results.set(user_id, result);
+    const entry = waiting.get(user_id);
+    if (!entry) return;
+    waiting.delete(user_id);
+    entry.resolve(result);
   }
 
-  try {
-    chrome.storage.local.get([values_to_use_key], (result) => {
-      sync_values_to_use_cache(result?.[values_to_use_key]);
-    });
-    chrome.storage.onChanged.addListener((changes, area) => {
-      if (area !== "local" || !changes[values_to_use_key]) return;
-      sync_values_to_use_cache(changes[values_to_use_key].newValue);
-      Object.keys(totals_cache).forEach((key) => delete totals_cache[key]);
-    });
-  } catch {}
-
-  function get_rolimons_item(item_id, item_name) {
-    if (
-      typeof RolimonsItemDetails !== "undefined" &&
-      RolimonsItemDetails.find_item_row
-    ) {
-      return (
-        RolimonsItemDetails.find_item_row(rolimons_data, {
-          robloxId: item_id,
-          name: item_name,
-        }) || null
-      );
-    }
-    return rolimons_data?.items?.[item_id] || null;
+  // The worker's own lookup, for players the server could not answer.
+  function ask_worker(user_id) {
+    send_message({ type: "rolimons_player_info", user_id: String(user_id) })
+      .then(read_answer, () => ({ kind: "error" }))
+      .then((result) => settle(user_id, result));
   }
 
-  function normalize_routility_label(value) {
-    return String(value || "")
-      .toLowerCase()
-      .replace(/[#,()\-:'`"]/g, "")
-      .replace(/\s+/g, " ")
-      .trim();
+  function enqueue(user_id) {
+    queue.add(user_id);
+    if (!flush_timer) flush_timer = setTimeout(flush, BATCH_DELAY_MS);
   }
 
-  function get_routility_value(item_id, item_name) {
-    let item = routility_data?.items?.[String(item_id)];
-    if (item)
-      return typeof item.value === "number" && item.value > 0 ? item.value : 0;
-    let labels = [];
-    let from_name = normalize_routility_label(item_name);
-    if (from_name) labels.push(from_name);
-    let row = get_rolimons_item(item_id, item_name);
-    if (Array.isArray(row)) {
-      let row_name = normalize_routility_label(row[0]);
-      let row_acr = normalize_routility_label(row[1]);
-      if (row_name) labels.push(row_name);
-      if (row_acr) labels.push(row_acr);
-    }
-    if (!labels.length || !routility_data?.items) return 0;
-    if (!routility_data.__nte_by_value_name) {
-      let map = Object.create(null);
-      let entries = Object.values(routility_data.items);
-      for (let entry of entries) {
-        if (!entry || typeof entry.value !== "number" || !(entry.value > 0))
-          continue;
-        let key = normalize_routility_label(entry.name);
-        if (key && map[key] == null) map[key] = entry.value;
+  async function flush() {
+    flush_timer = 0;
+    const ids = [...queue].slice(0, BATCH_MAX);
+    for (const id of ids) queue.delete(id);
+    if (queue.size) flush_timer = setTimeout(flush, BATCH_DELAY_MS);
+    const res = await send_message({ type: "getPlayerAdTiers", ids: ids.map(String) });
+    // No usable answer (server down, blocked, the extension was reloaded, or the call gave up part way): the
+    // players it didn't answer go to the worker's Rolimons lookup at once instead of waiting on the server again.
+    const usable = !!res?.ok;
+    const server_failed = !usable || res.partial === true;
+    for (const id of ids) {
+      const entry = waiting.get(id);
+      if (!entry) continue;
+      // Answers the server did give (from its cache) are used even when the rest of the call gave up.
+      const answer = usable ? read_server_answer(res, id) : null;
+      if (answer) {
+        settle(id, answer);
+        continue;
       }
-      for (let entry of entries) {
-        if (!entry || typeof entry.value !== "number" || !(entry.value > 0))
-          continue;
-        let key = normalize_routility_label(entry.acr);
-        if (key && map[key] == null) map[key] = entry.value;
-      }
-      routility_data.__nte_by_value_name = map;
+      // Answered with no value (the server's Rolimons lookup failed): no point asking it again soon.
+      const gave_up = server_failed || res.players?.[String(id)] === null;
+      entry.tries += 1;
+      if (gave_up || entry.tries > SERVER_RETRIES) ask_worker(id);
+      else setTimeout(() => waiting.has(id) && enqueue(id), SERVER_RETRY_MS);
     }
-    for (let label of labels) {
-      if (routility_data.__nte_by_value_name[label] != null)
-        return routility_data.__nte_by_value_name[label];
+  }
+
+  // The value for one player: saved, or asked for with the next server call.
+  function lookup(user_id) {
+    const saved = results.get(user_id);
+    if (saved && Date.now() - saved.at < RESULT_TTL_MS) return Promise.resolve(saved);
+    const asked = waiting.get(user_id);
+    if (asked) return asked.promise;
+    let resolve;
+    const promise = new Promise((done) => (resolve = done));
+    waiting.set(user_id, { promise, resolve, tries: 0 });
+    enqueue(user_id);
+    return promise;
+  }
+
+  function paint(row, result) {
+    const label = row.firstElementChild;
+    row.dataset.state = result.kind;
+    label.replaceChildren();
+    if (result.kind === "loading" || result.kind === "busy") {
+      const spinner = document.createElement("span");
+      spinner.className = "nte-friend-value-spinner";
+      spinner.setAttribute("aria-hidden", "true");
+      label.append(spinner);
     }
-    return 0;
+    label.append(result.kind === "value" ? `Value ${commafy(result.value)}` : LABELS[result.kind]);
   }
 
-  function get_value_or_rap(item_id, item_name, fallback_rap) {
-    if (values_to_use_cache === "routility") {
-      let rout = get_routility_value(item_id, item_name);
-      if (rout > 0) return rout;
-      return get_rap(item_id, item_name, fallback_rap);
-    }
-    const row = get_rolimons_item(item_id, item_name);
-    if (row) return row[4];
-    const parsed = parseInt(fallback_rap, 10);
-    return isNaN(parsed) ? 0 : parsed;
+  function owner_of(row) {
+    return Number(row.dataset.userId) || 0;
   }
 
-  function get_rap(item_id, item_name, fallback_rap) {
-    const row = get_rolimons_item(item_id, item_name);
-    if (row) return row[2];
-    const parsed = parseInt(fallback_rap, 10);
-    return isNaN(parsed) ? 0 : parsed;
-  }
-
-  function normalize_tradeable_inventory_items(items) {
-    const normalized = [];
-    for (const item of Array.isArray(items) ? items : []) {
-      const instances =
-        Array.isArray(item?.instances) && item.instances.length
-          ? item.instances
-          : [item];
-      for (const instance of instances) {
-        const target_id = parseInt(
-          instance?.itemTarget?.targetId ??
-            item?.itemTarget?.targetId ??
-            instance?.assetId ??
-            item?.assetId,
-          10,
-        );
-        normalized.push({
-          assetId: isNaN(target_id) ? undefined : target_id,
-          name:
-            instance?.itemName ||
-            item?.itemName ||
-            instance?.name ||
-            item?.name ||
-            "Unknown",
-          recentAveragePrice:
-            instance?.recentAveragePrice ?? item?.recentAveragePrice ?? 0,
-        });
-      }
-    }
-    return normalized;
-  }
-
-  function inventory_fetch_delay(ms) {
-    return new Promise((resolve) => setTimeout(resolve, ms));
-  }
-
-  async function fetch_user_inventory(user_id) {
-    if (inventory_cache[user_id] !== undefined) return inventory_cache[user_id];
-    if (inventory_pending[user_id]) return inventory_pending[user_id];
-
-    inventory_pending[user_id] = (async () => {
-      let cursor = "";
-      let items = [];
-      let limit = "100";
-
-      while (true) {
-        const params = new URLSearchParams({
-          sortBy: "CreationTime",
-          limit,
-          sortOrder: "Desc",
-        });
-        if (cursor) params.set("cursor", cursor);
-
-        const url = `https://trades.roblox.com/v2/users/${user_id}/tradableitems?${params.toString()}`;
-        let resp = null;
-        for (let attempt = 0; attempt < 3; attempt++) {
-          try {
-            resp = await fetch(url, { credentials: "include", signal: AbortSignal.timeout(20000) });
-          } catch {
-            resp = null;
-          }
-          if (resp && resp.status !== 429 && resp.status < 500) break;
-          if (attempt < 2) await inventory_fetch_delay(350 * (attempt + 1));
-        }
-
-        if (!resp) return null;
-        if (resp.status === 401 || resp.status === 403) {
-          inventory_cache[user_id] = false;
-          return false;
-        }
-        // Deleted or banned accounts have no inventory to read.
-        if (resp.status === 404) {
-          inventory_cache[user_id] = "missing";
-          return "missing";
-        }
-        if (resp.status === 500 && limit === "100") {
-          limit = "50";
-          continue;
-        }
-        if (resp.status !== 200) return null;
-
-        const data = await resp.json().catch(() => null);
-        if (!data) return null;
-
-        items = items.concat(Array.isArray(data?.items) ? data.items : []);
-        cursor = data?.nextPageCursor || "";
-        if (!cursor) break;
-      }
-
-      const normalized = normalize_tradeable_inventory_items(items);
-      inventory_cache[user_id] = normalized;
-      return normalized;
-    })().finally(() => {
-      delete inventory_pending[user_id];
-    });
-
-    return inventory_pending[user_id];
-  }
-
-  async function get_user_totals(user_id) {
-    if (totals_cache[user_id]) return totals_cache[user_id];
-    const rolimons_ready = !!(await ensure_rolimons_data());
-    let prices_ready = rolimons_ready;
-    if (values_to_use_cache === "routility") {
-      const routility_ready = !!(await ensure_routility_data());
-      prices_ready = prices_ready && routility_ready;
-    }
-    const inventory = await fetch_user_inventory(user_id);
-    if (inventory === false) {
-      totals_cache[user_id] = { private: true };
-      return totals_cache[user_id];
-    }
-    if (inventory === "missing") {
-      totals_cache[user_id] = { missing: true };
-      return totals_cache[user_id];
-    }
-    if (!Array.isArray(inventory)) return { error: true };
-
-    let total_value = 0;
-    let total_rap = 0;
-    for (const item of inventory) {
-      total_value += get_value_or_rap(
-        item.assetId,
-        item.name,
-        item.recentAveragePrice,
-      );
-      total_rap +=
-        item.recentAveragePrice ||
-        get_rap(item.assetId, item.name, item.recentAveragePrice);
-    }
-
-    const totals = {
-      value: total_value,
-      rap: total_rap,
-      items: inventory.length,
-    };
-    if (prices_ready) totals_cache[user_id] = totals;
-    return totals;
-  }
-
-  function format_value_label(totals) {
-    if (totals.private) return "Inventory private";
-    if (totals.missing) return "No inventory";
-    if (totals.error) return "Could not load";
-    return `Value ${commafy(totals.value)}`;
-  }
-
-  function set_menu_btn_loading(btn) {
-    btn.disabled = true;
-    btn.classList.add("is-loading");
-    btn.classList.remove("is-done", "is-error");
-    btn.replaceChildren();
-    const spinner = document.createElement("span");
-    spinner.className = "nte-friend-value-spinner";
-    spinner.setAttribute("aria-hidden", "true");
-    const label = document.createElement("span");
-    label.textContent = "Checking";
-    btn.append(spinner, label);
-  }
-
-  function set_menu_btn_result(btn, totals) {
-    btn.disabled = false;
-    btn.classList.remove("is-loading");
-    btn.classList.add("is-done");
-    btn.classList.toggle("is-error", !!(totals.private || totals.error || totals.missing));
-    btn.textContent = format_value_label(totals);
-  }
-
-  async function check_value_from_menu(btn, user_id) {
-    if (btn.classList.contains("is-loading")) return;
-    set_menu_btn_loading(btn);
-    await new Promise((resolve) => requestAnimationFrame(resolve));
-
-    let totals;
-    try {
-      totals = await get_user_totals(user_id);
-    } catch {
-      totals = { error: true };
-    }
-    if (!btn.isConnected) return;
-    set_menu_btn_result(btn, totals);
+  // Asks for the value of the user the row belongs to, and paints the answer only if the row still
+  // belongs to them when it arrives.
+  async function load(row, tries = 0) {
+    const user_id = owner_of(row);
+    if (!user_id) return;
+    row.dataset.asked = "1";
+    const saved = results.get(user_id);
+    if (!saved || Date.now() - saved.at >= RESULT_TTL_MS) paint(row, { kind: tries ? "busy" : "loading" });
+    const result = await lookup(user_id).catch(() => ({ kind: "error" }));
+    if (!row.isConnected || owner_of(row) !== user_id) return;
+    if (result.kind === "busy" && tries >= BUSY_RETRIES) return paint(row, { kind: "error" });
+    paint(row, result);
+    if (result.kind !== "busy") return;
+    setTimeout(() => {
+      if (row.isConnected && owner_of(row) === user_id) void load(row, tries + 1);
+    }, BUSY_RETRY_MS);
   }
 
   function inject_styles() {
@@ -371,25 +209,22 @@
     style.id = style_id;
     style.textContent = `
       .nte-friend-value-row{margin-top:4px}
-      .nte-friend-check-value{
-        display:inline-flex;align-items:center;justify-content:center;gap:6px;
-        max-width:100%;white-space:normal;text-align:left;line-height:1.25;
+      .nte-friend-value{
+        display:inline-flex;align-items:center;gap:6px;max-width:100%;
         padding:3px 9px;border-radius:999px;border:1px solid rgba(160,160,160,.35);
-        background:transparent;color:inherit;font:inherit;font-size:12px;cursor:pointer
+        font-size:12px;line-height:1.25;white-space:normal;text-align:left
       }
-      .nte-friend-check-value:hover:not(:disabled){border-color:#67e8f9}
-      .nte-friend-check-value:focus-visible{outline:2px solid #67e8f9;outline-offset:2px}
-      .nte-friend-check-value.is-loading{opacity:1;cursor:default;justify-content:flex-start}
-      .nte-friend-check-value.is-done:not(.is-error){font-weight:600;color:#67e8f9}
-      .light-theme .nte-friend-check-value.is-done:not(.is-error){color:#0891b2}
-      .nte-friend-check-value.is-error{opacity:.78}
+      .nte-friend-value-row[data-state="value"] .nte-friend-value{font-weight:600;color:#67e8f9;border-color:rgba(103,232,249,.45)}
+      .light-theme .nte-friend-value-row[data-state="value"] .nte-friend-value{color:#0891b2;border-color:rgba(8,145,178,.4)}
+      .nte-friend-value-row:is([data-state="none"],[data-state="private"],[data-state="terminated"],[data-state="error"]) .nte-friend-value{opacity:.72}
       .nte-friend-value-spinner{
-        display:inline-block;width:14px;height:14px;flex:0 0 14px;border-radius:50%;
+        display:inline-block;width:12px;height:12px;flex:0 0 12px;border-radius:50%;
         border:2px solid rgba(160,160,160,.45);border-top-color:#67e8f9;
         animation:nte-friend-value-spin .7s linear infinite
       }
       .light-theme .nte-friend-value-spinner{border-color:rgba(80,80,80,.25);border-top-color:#0891b2}
       @keyframes nte-friend-value-spin{to{transform:rotate(360deg)}}
+      @media (prefers-reduced-motion:reduce){.nte-friend-value-spinner{animation-duration:2.4s}}
     `;
     document.head.appendChild(style);
   }
@@ -399,53 +234,57 @@
     return [...document.querySelectorAll(".friends-content > ul.avatar-cards > li.avatar-card")];
   }
 
-  // Roblox dropped the card's "..." menu (and only renders it on click where it remains),
-  // so the button sits under the name instead.
+  // Roblox dropped the card's "..." menu, so the value sits under the name.
   function find_card_caption(card) {
     return card.querySelector(".avatar-card-caption");
   }
 
-  function inject_menu_item(card) {
-    if (!enabled) return;
+  // The value row for the user the card shows now: kept if it is theirs, made fresh otherwise.
+  // Returns [row, made].
+  function card_row(card) {
     const user_id = parseInt(card.id, 10);
-    if (!user_id) return;
-
     const caption = find_card_caption(card);
-    if (!caption || caption.querySelector(".nte-friend-check-value")) return;
-
-    const row = document.createElement("div");
+    if (!user_id || !caption) return [null, false];
+    let row = caption.querySelector(".nte-friend-value-row");
+    if (row && owner_of(row) === user_id) return [row, false];
+    row?.remove();
+    row = document.createElement("div");
     row.className = "nte-friend-value-row";
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "nte-friend-check-value";
-    btn.textContent = "Check value";
-    row.appendChild(btn);
+    row.dataset.userId = String(user_id);
+    const label = document.createElement("span");
+    label.className = "nte-friend-value";
+    label.title = "Total value of their limiteds, from Rolimons";
+    row.appendChild(label);
     caption.appendChild(row);
+    paint(row, results.get(user_id) || { kind: "loading" });
+    return [row, true];
+  }
+
+  // Looks a card up once it comes near the window. Watching a card again reports where it is right
+  // away, which is how a card that changed hands on screen gets its new value.
+  function watch(card) {
+    if (!watcher) {
+      watcher = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            const row = entry.target.querySelector(".nte-friend-value-row");
+            if (row && !row.dataset.asked) void load(row);
+          }
+        },
+        { rootMargin: LOOKAHEAD },
+      );
+    }
+    watcher.unobserve(card);
+    watcher.observe(card);
   }
 
   function cleanup() {
+    watcher?.disconnect();
+    watcher = null;
     for (const item of document.querySelectorAll(".nte-friend-value-row")) {
       item.remove();
     }
-  }
-
-  function on_friends_click(event) {
-    const btn = event.target.closest(".nte-friend-check-value");
-    if (!btn) return;
-    const card = btn.closest("li.avatar-card");
-    if (!card || !card.closest(".friends-content")) return;
-    const user_id = parseInt(card.id, 10);
-    if (!user_id) return;
-    event.preventDefault();
-    event.stopPropagation();
-    event.stopImmediatePropagation();
-    void check_value_from_menu(btn, user_id);
-  }
-
-  function bind_click_handler() {
-    if (click_bound) return;
-    click_bound = true;
-    document.addEventListener("click", on_friends_click, true);
   }
 
   function sync_cards() {
@@ -454,8 +293,10 @@
       return;
     }
     inject_styles();
-    bind_click_handler();
-    for (const card of get_friend_request_cards()) inject_menu_item(card);
+    for (const card of get_friend_request_cards()) {
+      const [row, made] = card_row(card);
+      if (row && made) watch(card);
+    }
   }
 
   function schedule_sync() {
@@ -479,17 +320,7 @@
     window.addEventListener("popstate", schedule_sync);
 
     chrome.storage.onChanged.addListener((changes, area) => {
-      if (area !== "local") return;
-      if (
-        option_name in changes ||
-        profile_value_mode_key in changes ||
-        values_to_use_key in changes
-      ) {
-        if (profile_value_mode_key in changes || values_to_use_key in changes) {
-          for (const key of Object.keys(totals_cache)) delete totals_cache[key];
-        }
-        void refresh_enabled();
-      }
+      if (area === "local" && option_name in changes) void refresh_enabled();
     });
   }
 

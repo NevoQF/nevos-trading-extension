@@ -1,0 +1,882 @@
+/* Trading Wrapped: tokens, the backdrop, the top bar, the loading screen, buttons and messages.
+   The story is in wrapped_story.css, the recap and the trader card in wrapped_recap.css. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* Mona Sans (OFL, see assets/fonts/MonaSans-LICENSE.txt): variable weight 200-900 and width 75-125. */
+@font-face {
+  font-family: "Mona Sans";
+  font-style: normal;
+  font-weight: 200 900;
+  font-stretch: 75% 125%;
+  font-display: swap;
+  src: url("../assets/fonts/MonaSans-latin.woff2") format("woff2");
+}
+
+/* Plus Jakarta Sans (OFL, see assets/fonts/OFL.txt) covers the accented letters Mona Sans is not shipped with. */
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("../assets/fonts/PlusJakartaSans-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* The backdrop's three colours are registered as colours, so a new slide fades them over instead of
+   snapping, and everything drawn in them follows. */
+@property --w-a {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #8f7bff;
+}
+
+@property --w-b {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #d16bff;
+}
+
+@property --w-c {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #4db5ff;
+}
+
+/* The angle of the light that travels round the card's edge and the partner ring. */
+@property --foil-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+:root {
+  color-scheme: dark;
+  --ink: #06060b;
+  --ink-2: #0e0d18;
+  --ink-3: #17152b;
+  --text: #f5f3ff;
+  --soft: rgba(245, 243, 255, 0.68);
+  --faint: rgba(245, 243, 255, 0.42);
+  --hair: rgba(255, 255, 255, 0.1);
+  --win: #36e3a2;
+  --loss: #ff5a7d;
+  --gold: #ffc24d;
+  /* The three colours of the backdrop. The story sets them per slide. */
+  --w-a: #8f7bff;
+  --w-b: #d16bff;
+  --w-c: #4db5ff;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --font: "Mona Sans", "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  background: var(--ink);
+  /* Keyboard focus scrolled into view stays clear of the fixed top bar. */
+  scroll-padding-top: calc(var(--chrome-h, 72px) + 8px);
+}
+
+/* Read by screen readers only. */
+.w-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--ink);
+  color: var(--text);
+  font-family: var(--font);
+  font-stretch: 100%;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  transition:
+    --w-a 1.4s ease,
+    --w-b 1.4s ease,
+    --w-c 1.4s ease;
+}
+
+body[data-state="booting"],
+body[data-state="loading"],
+body[data-state="story"] {
+  overflow: hidden;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+/* ---- backdrop ---------------------------------------------------------------------------------- */
+.w-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: radial-gradient(120% 90% at 50% 112%, #131029 0%, var(--ink) 62%);
+}
+
+/* Three soft lights. Each is a gradient that fades to nothing, not a blurred shape, so moving them
+   costs the browser next to nothing. */
+.w-glow {
+  --glow: var(--w-a);
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    var(--glow) 0%,
+    color-mix(in srgb, var(--glow) 78%, transparent) 22%,
+    color-mix(in srgb, var(--glow) 46%, transparent) 46%,
+    color-mix(in srgb, var(--glow) 18%, transparent) 70%,
+    transparent 100%
+  );
+  will-change: transform;
+  transition: opacity 1.2s ease;
+}
+
+.w-glow-a {
+  width: 104vmax;
+  height: 104vmax;
+  left: -41vmax;
+  top: -47vmax;
+  opacity: 0.58;
+  animation: w-drift-a 26s ease-in-out infinite alternate;
+}
+
+.w-glow-b {
+  --glow: var(--w-b);
+  width: 106vmax;
+  height: 106vmax;
+  right: -45vmax;
+  bottom: -53vmax;
+  opacity: 0.48;
+  animation: w-drift-b 32s ease-in-out infinite alternate;
+}
+
+.w-glow-c {
+  --glow: var(--w-c);
+  width: 76vmax;
+  height: 76vmax;
+  left: 17vmax;
+  top: 13vmax;
+  opacity: 0.27;
+  animation: w-drift-c 38s ease-in-out infinite alternate;
+}
+
+/* The recap is for reading: the light steps back. */
+body[data-state="recap"] .w-glow,
+body[data-state="signed_out"] .w-glow,
+body[data-state="empty"] .w-glow,
+body[data-state="failed"] .w-glow,
+body[data-state="forgotten"] .w-glow {
+  opacity: 0.16;
+}
+
+.w-grain {
+  position: absolute;
+  inset: 0;
+  background-size: 160px 160px;
+  mix-blend-mode: overlay;
+  opacity: 0.55;
+}
+
+@keyframes w-drift-a {
+  to {
+    transform: translate(14vmax, 10vmax) scale(1.12);
+  }
+}
+
+@keyframes w-drift-b {
+  to {
+    transform: translate(-16vmax, -8vmax) scale(0.92);
+  }
+}
+
+@keyframes w-drift-c {
+  to {
+    transform: translate(-12vmax, -14vmax) scale(1.25);
+  }
+}
+
+@keyframes w-foil-spin {
+  to {
+    --foil-angle: 360deg;
+  }
+}
+
+@keyframes w-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---- top bar ----------------------------------------------------------------------------------- */
+/* Two rows: the story's slide bars across the top, then the title, the reading status and the buttons.
+   Each part keeps its own room, so nothing in the bar can run into anything else at any width. Its height
+   is measured into --chrome-h, which the slides and the recap keep clear of. */
+.w-chrome {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px clamp(14px, 3.4vw, 44px) 10px;
+}
+
+/* Over the recap the bar is a strip of dark glass, so the page can scroll under it. */
+body[data-state="recap"] .w-chrome {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(6, 6, 11, 0.72);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.w-chrome-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+}
+
+.w-brand {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: auto;
+  font-size: 14px;
+  font-weight: 650;
+  font-stretch: 90%;
+  letter-spacing: 0.01em;
+  color: var(--soft);
+  white-space: nowrap;
+}
+
+.w-brand-logo {
+  border-radius: 6px;
+}
+
+.w-brand-year {
+  color: var(--text);
+}
+
+.w-segments {
+  display: flex;
+  gap: 4px;
+}
+
+body:not([data-state="story"]) .w-segments {
+  display: none;
+}
+
+/* A bar is a button: the 3px line is drawn inside a taller target that is easy to hit. */
+.w-seg {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+}
+
+.w-seg-track {
+  width: 100%;
+  height: 3px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+  transition:
+    background-color 160ms ease,
+    height 160ms var(--ease-out);
+}
+
+.w-seg-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--text);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.w-seg.is-done .w-seg-fill {
+  transform: scaleX(1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .w-seg:hover .w-seg-track {
+    height: 5px;
+    background: rgba(255, 255, 255, 0.34);
+  }
+}
+
+/* How far the background read of trades is, between the title and the buttons. */
+.w-read {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--soft);
+  white-space: nowrap;
+}
+
+.w-read-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.w-read::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--win);
+}
+
+body[data-read="reading"] .w-read::before {
+  background: var(--gold);
+  animation: w-pulse 1.4s ease-in-out infinite;
+}
+
+body[data-read="failed"] .w-read::before {
+  background: var(--loss);
+}
+
+@keyframes w-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.w-controls {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.w-ctl {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--hair);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    transform 160ms var(--ease-out);
+}
+
+.w-ctl:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.w-ctl:active {
+  transform: scale(0.97);
+}
+
+.w-ctl.is-primary {
+  border-color: transparent;
+  background: var(--text);
+  color: #0b0a14;
+}
+
+.w-ctl.is-primary:hover {
+  background: #fff;
+}
+
+.w-icon {
+  flex: none;
+}
+
+.w-icon-play,
+#w-pause[data-paused="true"] .w-icon-pause {
+  display: none;
+}
+
+#w-pause[data-paused="true"] .w-icon-play {
+  display: inline;
+}
+
+/* ---- pictures ---------------------------------------------------------------------------------- */
+/* Pictures arrive after the page is drawn: each one fades in when it has loaded. */
+img[data-thumb] {
+  opacity: 0;
+  transition: opacity 320ms ease;
+}
+
+img[data-thumb].is-loaded {
+  opacity: 1;
+}
+
+/* A person. Until the picture loads, or when Roblox has none, their initial shows. */
+.w-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--w-a) 70%, #14122a), color-mix(in srgb, var(--w-b) 55%, #14122a));
+  container-type: inline-size;
+}
+
+.w-avatar::before {
+  content: attr(data-initial);
+  font-size: 44cqw;
+  font-weight: 800;
+  font-stretch: 112%;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.w-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: var(--ink-3);
+}
+
+/* Roblox cuts a bust off flat at the chest: let it fade out instead. */
+.w-bust {
+  -webkit-mask-image: linear-gradient(180deg, #000 72%, transparent 98%);
+  mask-image: linear-gradient(180deg, #000 72%, transparent 98%);
+}
+
+/* ---- shared text ------------------------------------------------------------------------------- */
+.w-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 650;
+  font-stretch: 82%;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+
+.w-eyebrow::before {
+  content: "";
+  width: 18px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--w-a);
+}
+
+.w-caption {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--faint);
+}
+
+.w-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.w-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 22px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--text);
+  color: #0b0a14;
+  font-size: 14.5px;
+  font-weight: 680;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    transform 160ms var(--ease-out);
+}
+
+.w-btn:hover {
+  background: #fff;
+}
+
+.w-btn:active {
+  transform: scale(0.97);
+}
+
+.w-btn-quiet {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--hair);
+  color: var(--text);
+}
+
+.w-btn-quiet:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.w-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.w-share-status {
+  margin: 0;
+  min-height: 20px;
+  font-size: 13px;
+  color: var(--soft);
+}
+
+/* ---- loading screen ---------------------------------------------------------------------------- */
+.w-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-content: safe center;
+  justify-items: center;
+  text-align: center;
+  padding: 24px;
+  overflow-y: auto;
+}
+
+.w-loader > * {
+  animation: w-loader-in 900ms var(--ease-out) backwards;
+}
+
+.w-loader-year {
+  position: relative;
+  margin-top: 14px;
+  font-size: clamp(110px, min(27vw, 46vh), 400px);
+  font-weight: 850;
+  font-stretch: 125%;
+  letter-spacing: -0.045em;
+  line-height: 0.86;
+  animation-delay: 80ms;
+}
+
+/* The year as an outline, and the same year filling up from the bottom as the load goes on. */
+.w-loader-ghost {
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(245, 243, 255, 0.28);
+}
+
+.w-loader-fill {
+  --fill: 0%;
+  position: absolute;
+  inset: 0;
+  color: transparent;
+  background: linear-gradient(105deg, var(--w-a) 0%, #fff 42%, var(--w-b) 72%, var(--w-c) 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  clip-path: inset(calc(100% - var(--fill)) 0 0 0);
+  transition: clip-path 900ms var(--ease-out);
+  animation: w-loader-sheen 3.6s ease-in-out infinite alternate;
+}
+
+.w-loader-step {
+  margin: 30px 0 0;
+  font-size: 17px;
+  font-weight: 620;
+  animation-delay: 180ms;
+}
+
+.w-loader-detail {
+  margin: 4px 0 0;
+  min-height: 22px;
+  font-size: 14px;
+  color: var(--soft);
+  animation-delay: 240ms;
+}
+
+/* What the load waits for. Each part's mark: a ring (waiting), a turning arc (loading), a filled check
+   (done) or a dash (not available). */
+.w-loader-parts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 18px;
+  max-width: 560px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  font-weight: 560;
+  color: var(--faint);
+  animation-delay: 300ms;
+}
+
+.w-loader-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: color 400ms ease;
+}
+
+.w-loader-part:is([data-state="busy"], [data-state="done"]) {
+  color: var(--soft);
+}
+
+.w-loader-mark {
+  position: relative;
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border: 1.5px solid rgba(245, 243, 255, 0.26);
+  border-radius: 50%;
+  transition:
+    background-color 300ms ease,
+    border-color 300ms ease;
+}
+
+.w-loader-part[data-state="busy"] .w-loader-mark {
+  border-color: rgba(245, 243, 255, 0.16);
+  border-top-color: var(--text);
+  animation: w-loader-turn 900ms linear infinite;
+}
+
+.w-loader-part[data-state="done"] .w-loader-mark {
+  border-color: var(--text);
+  background: var(--text);
+}
+
+/* The check: two sides of a small box, turned. */
+.w-loader-part[data-state="done"] .w-loader-mark::after {
+  content: "";
+  position: absolute;
+  left: 3.3px;
+  top: 1px;
+  width: 3.2px;
+  height: 6.2px;
+  border: solid var(--ink);
+  border-width: 0 1.6px 1.6px 0;
+  transform: rotate(45deg);
+}
+
+.w-loader-part[data-state="none"] .w-loader-mark::after {
+  content: "";
+  position: absolute;
+  left: 2.5px;
+  right: 2.5px;
+  top: calc(50% - 0.75px);
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+}
+
+.w-loader-skip {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: 26px;
+}
+
+.w-loader-skip-btn {
+  padding: 9px 18px;
+  font-size: 13.5px;
+}
+
+.w-loader-skip-note {
+  margin: 0;
+  max-width: 27em;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--faint);
+}
+
+/* Short windows: a smaller year, so the parts and the skip button fit under the top bar. */
+@media (max-height: 560px) {
+  .w-loader {
+    padding-top: var(--chrome-h, 64px);
+  }
+
+  /* The top bar already says "Trading Wrapped". */
+  .w-loader > .w-eyebrow {
+    display: none;
+  }
+
+  .w-loader-year {
+    margin-top: 0;
+    font-size: clamp(64px, min(24vw, 26vh), 400px);
+  }
+
+  .w-loader-step {
+    margin-top: 14px;
+  }
+
+  .w-loader-parts {
+    margin-top: 12px;
+  }
+
+  .w-loader-skip {
+    gap: 6px;
+    margin-top: 14px;
+  }
+}
+
+/* The story begins by flying through the year. */
+.w-loader.is-leaving {
+  animation: w-loader-out 620ms cubic-bezier(0.6, 0, 0.84, 0.36) forwards;
+}
+
+@keyframes w-loader-in {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+    filter: blur(8px);
+  }
+}
+
+@keyframes w-loader-out {
+  to {
+    opacity: 0;
+    transform: scale(3.4);
+    filter: blur(14px);
+  }
+}
+
+@keyframes w-loader-sheen {
+  to {
+    background-position: 100% 0;
+  }
+}
+
+@keyframes w-loader-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* ---- messages (signed out, nothing to show, failed, deleted) ----------------------------------- */
+.w-message {
+  position: relative;
+  z-index: 5;
+  min-height: 100dvh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+}
+
+.w-message-title {
+  margin: 0;
+  font-size: clamp(30px, 4.4vw, 54px);
+  font-weight: 800;
+  font-stretch: 112%;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+}
+
+.w-message-copy {
+  margin: 0 0 10px;
+  max-width: 34em;
+  font-size: 17px;
+  color: var(--soft);
+}
+
+/* Narrow windows: the buttons keep their icons and the status its numbers. The words stay for screen readers. */
+@media (max-width: 720px) {
+  .w-brand-name {
+    display: none;
+  }
+
+  .w-ctl {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .w-ctl-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .w-read-text {
+    display: none;
+  }
+
+  .w-read::after {
+    content: attr(data-short);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body {
+    transition: none;
+  }
+
+  .w-glow,
+  .w-loader > *,
+  .w-loader-fill,
+  .w-loader-mark,
+  .w-read::before {
+    animation: none !important;
+  }
+
+  .w-loader-fill {
+    transition: none;
+  }
+
+  /* Nothing moves on by itself: the slide that is up shows a full segment. */
+  .w-seg.is-now .w-seg-fill {
+    transform: scaleX(1);
+  }
+}

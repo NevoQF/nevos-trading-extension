@@ -202,7 +202,8 @@ async function routility_ads_post_now() {
     if (!item_data?.items)
       throw new Error("Item values are still loading. Open the extension again in a few seconds.");
     let body = await trade_ads_build_post_body(config, item_data, owned_counts, inv);
-    let ids = trade_ads_last_asset_ids || { offer: body.offer_item_ids, request: body.request_item_ids };
+    // RoUtility lists dynamic heads under the face ids Rolimons posts, never the bundle id.
+    let ids = { offer: body.offer_item_ids, request: body.request_item_ids };
     let status = await routility_ads_post({
       offer_ids: ids.offer,
       request_ids: ids.request,

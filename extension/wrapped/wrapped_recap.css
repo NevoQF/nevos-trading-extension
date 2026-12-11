@@ -1,0 +1,871 @@
+/* Trading Wrapped: the trader card and the full recap. */
+
+/* ---- trader card ------------------------------------------------------------------------------- */
+.w-card-wrap {
+  --card-a: #8f7bff;
+  --card-b: #4db5ff;
+  width: min(100%, 410px, 50vh);
+  aspect-ratio: 4 / 5.3;
+  perspective: 1400px;
+  cursor: default;
+}
+
+.w-card-tilt {
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.w-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 1100ms var(--ease-out);
+}
+
+.w-card.is-back {
+  transform: rotateY(180deg);
+}
+
+/* A hairline of travelling light round a dark plate. */
+.w-card-face {
+  position: absolute;
+  inset: 0;
+  container-type: inline-size;
+  overflow: hidden;
+  border: 1.5px solid transparent;
+  border-radius: 28px;
+  background:
+    linear-gradient(160deg, #15132c, #0a0914 72%) padding-box,
+    conic-gradient(from var(--foil-angle), var(--card-a), #fff, var(--card-b), #fff, var(--card-a)) border-box;
+  box-shadow:
+    0 34px 80px -34px color-mix(in srgb, var(--card-a) 70%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  animation: w-foil-spin 9s linear infinite;
+}
+
+/* The face is the container its text is sized from, so its own padding is in percent of the card. */
+.w-card-front {
+  display: flex;
+  flex-direction: column;
+  gap: 2.4%;
+  padding: 6.4% 7% 5.4%;
+}
+
+.w-card-back {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  transform: rotateY(180deg);
+}
+
+.w-card-back-year {
+  position: relative;
+  font-size: 25cqw;
+  font-weight: 850;
+  font-stretch: 125%;
+  letter-spacing: -0.045em;
+  line-height: 0.9;
+  color: transparent;
+  background: linear-gradient(105deg, var(--card-a), #fff 50%, var(--card-b));
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.w-card-back-name,
+.w-card-top,
+.w-card-fact dt,
+.w-card-label {
+  font-weight: 650;
+  font-stretch: 80%;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+
+.w-card-back-name {
+  position: relative;
+  margin-top: 3cqw;
+  font-size: 3.4cqw;
+}
+
+.w-card-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 3.5cqw;
+}
+
+.w-card-hero {
+  position: relative;
+  flex: 1 1 0;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+
+.w-rosette {
+  position: absolute;
+  height: 118%;
+  aspect-ratio: 1;
+  fill: none;
+  stroke: var(--card-a);
+  stroke-width: 0.7;
+  opacity: 0.55;
+  animation: w-spin 70s linear infinite;
+}
+
+.w-card-back .w-rosette {
+  height: auto;
+  width: 96%;
+}
+
+.w-card-avatar {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  transform: translateX(-50%);
+}
+
+.w-card-id {
+  text-align: center;
+}
+
+.w-card-name {
+  margin: 0;
+  overflow: hidden;
+  font-size: 9.6cqw;
+  font-weight: 820;
+  font-stretch: 118%;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.w-card-type {
+  margin: 1.2cqw 0 0;
+  font-size: 5.4cqw;
+  font-weight: 700;
+  line-height: 1.2;
+  color: transparent;
+  background: linear-gradient(90deg, var(--card-a), var(--card-b));
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.w-card-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2.8cqw 5cqw;
+  margin: 0;
+}
+
+.w-card-fact {
+  min-width: 0;
+  padding-top: 2.4cqw;
+  border-top: 1px solid var(--hair);
+}
+
+.w-card-fact dt {
+  overflow: hidden;
+  font-size: 3.05cqw;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.w-card-fact dd {
+  margin: 0.8cqw 0 0;
+  font-size: 9.2cqw;
+  font-weight: 820;
+  font-stretch: 120%;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.w-card-fact dd.is-up {
+  color: var(--win);
+}
+
+.w-card-fact dd.is-down {
+  color: var(--loss);
+}
+
+.w-card-item {
+  display: flex;
+  align-items: center;
+  gap: 3cqw;
+  padding-top: 2.6cqw;
+  border-top: 1px solid var(--hair);
+}
+
+.w-card-item-art {
+  flex: none;
+  width: 13cqw;
+  height: 13cqw;
+}
+
+.w-card-item-copy {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.w-card-label {
+  font-size: 2.95cqw;
+}
+
+.w-card-item-name {
+  overflow: hidden;
+  font-size: 4.5cqw;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.w-card-item-times {
+  flex: none;
+  font-size: 5.3cqw;
+  font-weight: 800;
+  font-stretch: 115%;
+}
+
+.w-card-foot {
+  display: flex;
+  justify-content: space-between;
+  font-size: 3.1cqw;
+  color: var(--faint);
+}
+
+/* The light that slides across the card with the pointer. */
+.w-card-foil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 30%,
+    rgba(120, 255, 214, 0.5) 40%,
+    rgba(150, 170, 255, 0.55) 48%,
+    rgba(255, 130, 220, 0.45) 56%,
+    transparent 66%
+  );
+  background-size: 260% 260%;
+  background-position: var(--foil-x, 50%) var(--foil-y, 50%);
+  mix-blend-mode: color-dodge;
+  opacity: 0.5;
+}
+
+/* ---- recap ------------------------------------------------------------------------------------- */
+.w-recap {
+  position: relative;
+  z-index: 5;
+  max-width: 1260px;
+  margin: 0 auto;
+  padding: calc(var(--chrome-h, 72px) + 22px) clamp(14px, 3vw, 32px) 56px;
+}
+
+.w-recap-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 18px;
+}
+
+/* A tile is a shell with a hairline and, inside it, the plate that holds the content. */
+.w-box {
+  grid-column: span 12;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 30px;
+  background: rgba(255, 255, 255, 0.035);
+  transition:
+    opacity 700ms ease,
+    transform 900ms var(--ease-out);
+}
+
+.w-box.is-waiting {
+  opacity: 0;
+  transform: translateY(28px);
+}
+
+.w-box.is-span-7 {
+  grid-column: span 7;
+}
+
+.w-box.is-span-6 {
+  grid-column: span 6;
+}
+
+.w-box.is-span-5 {
+  grid-column: span 5;
+}
+
+.w-box.is-span-4 {
+  grid-column: span 4;
+}
+
+.w-box-core {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  height: 100%;
+  padding: clamp(18px, 2.4vw, 30px);
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgba(21, 19, 40, 0.84), rgba(11, 10, 21, 0.88));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
+.w-box-title {
+  margin: 8px 0 0;
+  font-size: clamp(21px, 2.1vw, 30px);
+  font-weight: 780;
+  font-stretch: 108%;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.w-box-hero .w-box-core {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(24px, 5vw, 72px);
+  padding: clamp(24px, 4.4vw, 60px);
+}
+
+.w-hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+}
+
+.w-recap-reading {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--hair);
+  border-radius: 14px;
+  background: rgba(255, 194, 77, 0.08);
+  font-size: 13.5px;
+  color: var(--soft);
+}
+
+.w-recap .w-wave {
+  height: 190px;
+}
+
+.w-recap .w-sky {
+  height: 260px;
+}
+
+.w-recap .w-value {
+  height: 300px;
+}
+
+.w-clock-pair {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+
+/* The dial keeps its size; the weekday columns give way. */
+.w-recap .w-chart-clock {
+  flex: 0 0 210px;
+  width: 210px;
+}
+
+.w-recap .w-clock-hour {
+  font-size: 21px;
+}
+
+.w-recap .w-clock-day {
+  margin-top: 2px;
+  font-size: 10.5px;
+}
+
+.w-recap .w-clock-label {
+  font-size: 15px;
+}
+
+.w-recap .w-weekdays {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-top: 0;
+}
+
+.w-recap .w-weekday-name {
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+}
+
+.w-recap .w-weekdays {
+  height: 130px;
+  gap: 5px;
+}
+
+.w-recap .w-weekday-track {
+  width: 16px;
+}
+
+.w-recap .w-trade {
+  max-width: none;
+}
+
+.w-recap .w-badges {
+  max-width: none;
+}
+
+.w-inline-link {
+  color: var(--text);
+  text-underline-offset: 3px;
+}
+
+.w-rank {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.w-rank-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px 6px 6px;
+  border-radius: 14px;
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 160ms ease;
+}
+
+.w-rank-row:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.w-rank-art {
+  width: 44px;
+  height: 44px;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.w-rank-art.w-avatar {
+  padding: 0;
+  border-radius: 50%;
+}
+
+.w-rank-name {
+  overflow: hidden;
+  font-size: 14.5px;
+  font-weight: 620;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.w-rank-count {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--soft);
+}
+
+.w-rank-name small {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--soft);
+}
+
+/* The story's drawings, sized for a half-width tile. */
+.w-box-signature .w-chart-radar {
+  width: min(100%, 520px);
+  margin: 0 auto;
+}
+
+.w-box-versus .w-vs,
+.w-box-taste .w-taste {
+  width: 100%;
+  margin: 8px 0 4px;
+}
+
+.w-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 18px 26px;
+  margin: 0;
+}
+
+.w-fact {
+  min-width: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--hair);
+}
+
+.w-fact dt {
+  font-size: 12px;
+  font-weight: 650;
+  font-stretch: 82%;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+
+.w-fact dd {
+  margin: 4px 0 0;
+  overflow: hidden;
+  font-size: 21px;
+  font-weight: 740;
+  font-stretch: 106%;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.w-foot {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 28px;
+  margin-top: 30px;
+  padding: 0 8px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--faint);
+}
+
+.w-foot p {
+  margin: 0;
+  max-width: 70em;
+}
+
+.w-years {
+  flex: none;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--hair);
+  border-radius: 999px;
+}
+
+.w-year {
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-weight: 620;
+  color: var(--soft);
+  text-decoration: none;
+}
+
+.w-year.is-active {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text);
+}
+
+/* ---- share sheet -------------------------------------------------------------------------------- */
+.w-share {
+  width: min(94vw, 860px);
+  max-height: 94dvh;
+  padding: 0;
+  border: 0;
+  border-radius: 30px;
+  background: transparent;
+  color: var(--text);
+  overflow: visible;
+}
+
+.w-share::backdrop {
+  background: rgba(4, 4, 9, 0.72);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.w-share[open] {
+  animation: w-share-in 320ms var(--ease-out);
+}
+
+@keyframes w-share-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+}
+
+.w-share-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-height: 94dvh;
+  padding: clamp(18px, 3vw, 28px);
+  overflow-y: auto;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 30px;
+  background: linear-gradient(180deg, #16142c, #0b0a16);
+  box-shadow:
+    0 40px 120px -30px rgba(0, 0, 0, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.w-share-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.w-share-title {
+  margin: 0;
+  font-size: clamp(22px, 2.4vw, 28px);
+  font-weight: 800;
+  font-stretch: 110%;
+  letter-spacing: -0.02em;
+}
+
+.w-share-close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--hair);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.w-share-close:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.w-share-formats {
+  display: flex;
+  gap: 8px;
+  padding: 4px;
+  border: 1px solid var(--hair);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.w-share-format {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--soft);
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+.w-share-format b {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.w-share-format span {
+  font-size: 11.5px;
+  color: var(--faint);
+}
+
+.w-share-format[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text);
+}
+
+/* The picture as it will be pasted. Its box keeps the picture's shape while it is being drawn. */
+.w-share-frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  max-height: 56dvh;
+  margin: 0 auto;
+  width: 100%;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.03);
+  overflow: hidden;
+}
+
+.w-share-frame[data-format="tall"] {
+  aspect-ratio: 4 / 5;
+  width: auto;
+  max-width: 100%;
+  height: min(56dvh, 600px);
+}
+
+.w-share-frame[data-format="story"] {
+  aspect-ratio: 9 / 16;
+  width: auto;
+  max-width: 100%;
+  height: min(58dvh, 640px);
+}
+
+/* What to share: the year, the slide on screen, or a head-to-head. */
+.w-share-subjects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.w-share-subject {
+  padding: 8px 16px;
+  border: 1px solid var(--hair);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--soft);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    border-color 160ms ease;
+}
+
+.w-share-subject:hover {
+  color: var(--text);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.w-share-subject[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--text);
+  color: #0b0a16;
+}
+
+.w-share-friend {
+  display: flex;
+  gap: 10px;
+}
+
+.w-share-friend[hidden] {
+  display: none;
+}
+
+.w-share-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--hair);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+}
+
+.w-share-input:focus-visible {
+  outline: 2px solid var(--w-a, #8f7bff);
+  outline-offset: 2px;
+}
+
+/* Nothing to draw yet (no one to compare with): the frame says what to do. */
+.w-share-frame.is-empty .w-share-wait {
+  opacity: 1;
+  max-width: 80%;
+  text-align: center;
+}
+
+.w-share-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: opacity 240ms ease;
+}
+
+.w-share-wait {
+  position: absolute;
+  font-size: 13px;
+  color: var(--soft);
+  opacity: 0;
+  transition: opacity 240ms ease;
+}
+
+.w-share-frame.is-drawing .w-share-img {
+  opacity: 0.25;
+}
+
+.w-share-frame.is-drawing .w-share-wait {
+  opacity: 1;
+}
+
+.w-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.w-share-actions .w-btn:first-child {
+  flex: 1 1 200px;
+}
+
+.w-share-note {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 194, 77, 0.28);
+  border-radius: 14px;
+  background: rgba(255, 194, 77, 0.08);
+  font-size: 13px;
+  color: var(--soft);
+}
+
+.w-share-tip {
+  margin: -12px 0 0;
+  font-size: 12.5px;
+  color: var(--faint);
+}
+
+@media (max-width: 980px) {
+  .w-box.is-span-7,
+  .w-box.is-span-6,
+  .w-box.is-span-5,
+  .w-box.is-span-4 {
+    grid-column: span 12;
+  }
+
+  .w-box-hero .w-box-core {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .w-box-hero .w-card-wrap {
+    align-self: center;
+  }
+
+  .w-foot {
+    flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .w-card,
+  .w-box {
+    transition: none;
+  }
+
+  .w-share[open] {
+    animation: none;
+  }
+
+  .w-card-face,
+  .w-rosette {
+    animation: none;
+  }
+}

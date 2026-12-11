@@ -37,14 +37,16 @@
     };
   }
 
-  function is_blocked_want_tag(tag) {
+  function is_blocked_want_tag(tag, options = null) {
     let num = Number(tag);
-    if (Number.isFinite(num) && WANT_BLOCKED_TAGS.has(num)) return true;
     let txt = String(tag || "").trim().toLowerCase();
+    // Ads asking for adds are skipped unless the user chose to see them.
+    if (options?.includeAdds === true && (num === 10 || txt === "adds")) return false;
+    if (Number.isFinite(num) && WANT_BLOCKED_TAGS.has(num)) return true;
     return txt === "any" || txt === "adds";
   }
 
-  function passes_single_item_want_filter(ad) {
+  function passes_single_item_want_filter(ad, options = null) {
     if (!ad || typeof ad !== "object") return false;
     let want = ad.want;
     if (!want || typeof want !== "object") return false;
@@ -56,7 +58,7 @@
     let all_tags = [...want_tags, ...top_tags];
     if (all_tags.length > 0) {
       for (let tag of all_tags) {
-        if (is_blocked_want_tag(tag)) return false;
+        if (is_blocked_want_tag(tag, options)) return false;
       }
     }
     return true;
@@ -119,7 +121,7 @@
   }
 
   function build_match(ad, owned_ids, get_row, viewer_user_id, options = null) {
-    if (!passes_single_item_want_filter(ad)) return null;
+    if (!passes_single_item_want_filter(ad, options)) return null;
     if (
       viewer_user_id != null &&
       String(ad.userId) === String(viewer_user_id)

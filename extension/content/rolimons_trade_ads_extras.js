@@ -20,6 +20,9 @@
   const TIER_SLOW_RETRY_MS = 3 * 60 * 1000;
   // New ads trickle in every second: wait between lookups so they go out in batches.
   const TIER_MIN_GAP_MS = 3000;
+  // "Hide traders with many ads" from the alert settings: 0 = off, else the lowest tier that is hidden.
+  const ALERTS_STATE_KEY = "trade_ad_notifications_state";
+  let hide_tier = 0;
 
   function send_message(msg) {
     return new Promise((resolve) => {
@@ -61,6 +64,8 @@
     style.textContent = `
 .nte-ad-tier{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;line-height:16px;vertical-align:middle;color:rgba(255,255,255,.75);background:rgba(255,255,255,.08)}
 .nte-ad-tier.is-heavy{color:#e8c36a;background:rgba(232,195,106,.14)}
+.mix_item.nte-ad-hidden{display:none!important}
+.nte-ad-hidden-note{margin:8px 0;padding:6px 10px;border-radius:8px;font-size:12px;color:rgba(255,255,255,.7);background:rgba(255,255,255,.06)}
 .nte-ad-value{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;line-height:16px;vertical-align:middle;color:#7cc4ff;background:rgba(124,196,255,.12);font-variant-numeric:tabular-nums}
 .nte-sp-btn{position:absolute;top:4px;left:4px;z-index:3;width:22px;height:22px;padding:0;border:0;border-radius:6px;background:rgba(20,22,26,.82);color:#e8c36a;font-weight:700;font-size:12px;line-height:22px;cursor:pointer;opacity:0;transition:opacity .15s}
 .position-relative:hover>.nte-sp-btn,.nte-sp-btn:focus-visible{opacity:1}
@@ -93,7 +98,46 @@
     return id ? { id, link } : null;
   }
 
+  function read_hide_tier() {
+    try {
+      chrome.storage.local.get([ALERTS_STATE_KEY], (r) => {
+        if (chrome.runtime.lastError) return;
+        let next = Number(r?.[ALERTS_STATE_KEY]?.hideAdTier) || 0;
+        if (next === hide_tier) return;
+        hide_tier = next;
+        paint();
+      });
+    } catch {}
+  }
+
+  // Says how many ads are hidden, so a short page is not a mystery.
+  function paint_hidden_note(hidden) {
+    let note = document.getElementById("nte-ad-hidden-note");
+    if (!hidden) {
+      note?.remove();
+      return;
+    }
+    let first = document.querySelector(".mix_item");
+    if (!note && first?.parentElement) {
+      note = document.createElement("div");
+      note.id = "nte-ad-hidden-note";
+      note.className = "nte-ad-hidden-note";
+      first.parentElement.before(note);
+    }
+    if (!note) return;
+    let text = `Nevos Trading Extension is hiding ${hidden} ad${hidden === 1 ? "" : "s"} from traders with ${TIER_LABELS[hide_tier] || "many ads"}. Change it in the extension's alert settings.`;
+    if (note.textContent !== text) note.textContent = text;
+  }
+
   function paint() {
+    let hidden = 0;
+    for (let card of document.querySelectorAll(".mix_item")) {
+      let player = card_player(card);
+      let hide = hide_tier > 0 && !!player && Number(tiers[player.id]) >= hide_tier;
+      if (card.classList.contains("nte-ad-hidden") !== hide) card.classList.toggle("nte-ad-hidden", hide);
+      if (hide) hidden += 1;
+    }
+    paint_hidden_note(hidden);
     for (let card of document.querySelectorAll(".mix_item")) {
       let player = card_player(card);
       if (!player) continue;
@@ -394,6 +438,12 @@
       clearInterval(wait);
       inject_robux_filter();
       ensure_styles();
+      read_hide_tier();
+      try {
+        chrome.storage.onChanged.addListener((changes, area) => {
+          if (area === "local" && changes[ALERTS_STATE_KEY]) read_hide_tier();
+        });
+      } catch {}
       mount_sales_buttons();
       schedule();
       let root =
