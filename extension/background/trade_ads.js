@@ -11,8 +11,6 @@ const trade_ads_auto_retry_after_key = "trade_ads_auto_retry_after";
 const trade_ads_retry_backoff_minutes = [2, 4, 8, 15];
 // Timestamp (0 = idle); a hung fetch must not block posting forever.
 let trade_ads_post_in_flight = 0;
-// Asset ids of the ad just built (before Rolimons' face-id mapping); RoUtility posts these.
-let trade_ads_last_asset_ids = null;
 // Inventory pages can retry 429s for minutes before the 60s createad.
 const trade_ads_post_stale_ms = 15 * 60 * 1000;
 function trade_ads_post_is_busy() {
@@ -517,8 +515,14 @@ async function trade_ads_verify_via_api(user_id) {
   );
   let data = await response.json().catch(() => ({}));
   if (!data.success) {
+    // A 5xx with no JSON is Rolimons' own checker failing, not a missing phrase.
+    if (response.status >= 500 && !data.error && !data.message)
+      throw new Error(
+        `Rolimons couldn't run the check (HTTP ${response.status}). That's on Rolimons' side. Try again later.`,
+      );
     throw new Error(
       data.error ||
+        data.message ||
         "Verification failed. Add the phrase to your Roblox profile About, save, wait a few seconds, then try again.",
     );
   }
@@ -535,10 +539,33 @@ async function trade_ads_verify_via_api(user_id) {
   return { ok: true, cookieHeader: cookie_header };
 }
 
+// Roblox stopped returning the About text from users.roblox.com; only the signed-in profile API has it.
+// Throws when the text can't be read, so auto-verify never overwrites an About it has not seen.
 async function trade_ads_get_roblox_bio(user_id) {
-  let res = await fetch(`https://users.roblox.com/v1/users/${user_id}`);
-  let data = await res.json().catch(() => ({}));
-  return data.description || "";
+  let request = (csrf) =>
+    fetch("https://apis.roblox.com/profile-platform-api/v1/profiles/get", {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json", ...(csrf ? { "x-csrf-token": csrf } : {}) },
+      body: JSON.stringify({
+        profileType: "User",
+        profileId: String(user_id),
+        components: [{ component: "About" }],
+        includeComponentOrdering: false,
+      }),
+    });
+  let res = await request("");
+  if (res.status === 403) {
+    let csrf = res.headers.get("x-csrf-token");
+    if (csrf) res = await request(csrf);
+  }
+  let data = await res.json().catch(() => null);
+  let description = data?.components?.About?.description;
+  if (!res.ok || typeof description !== "string")
+    throw new Error(
+      "Couldn't read your Roblox About text, so nothing was changed. Add the phrase yourself, then check.",
+    );
+  return description;
 }
 
 async function trade_ads_update_roblox_bio(description) {
@@ -1354,6 +1381,8 @@ async function trade_ads_build_post_body(
     let prev = await get_local_value(trade_ads_last_random_request_ids_key);
     if (Array.isArray(prev) && prev.length) {
       exclude = prev.map(Number).filter((n) => Number.isFinite(n) && n > 0);
+      // Last time's ids are the posted ones: a dynamic head is posted by face id but picked by bundle id.
+      exclude = exclude.concat(exclude.map((id) => Number(face_map?.[String(id)])).filter((n) => n > 0));
     }
     let demand_min = Number(config.request_demand_min) || 0;
     // Re-roll until the posted request fits Rolimons' limit; a repeat of last time's picks is fine as a last resort.
@@ -1414,7 +1443,6 @@ async function trade_ads_build_post_body(
       );
   }
 
-  trade_ads_last_asset_ids = { offer: offer_ids.slice(), request: (request_item_ids || []).slice() };
   let body = {
     player_id: Number(config.runtime_user_id),
     offer_item_ids: post_offer_ids,

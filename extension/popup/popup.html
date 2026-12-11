@@ -68,6 +68,7 @@
             class="update-banner-root"
             aria-live="polite"
           ></div>
+          <div id="wrapped-banner-root" class="wrapped-banner-root"></div>
           <div class="options-search-wrap" id="options-search-wrap">
             <div class="options-search-field">
               <span class="options-search-icon" aria-hidden="true">
@@ -355,6 +356,31 @@
                 <path d="M9 18l6-6-6-6" />
               </svg>
             </a>
+            <button type="button" id="openWrappedBtn" class="about-group-link about-wrapped-link">
+              <span class="about-group-mark about-wrapped-mark" id="aboutWrappedMark" aria-hidden="true"></span>
+              <span class="about-group-copy">
+                <strong>Trading Wrapped</strong>
+                <span>Your year in trades, value and wins, played back</span>
+                <span class="about-wrapped-goal" id="aboutWrappedGoal" hidden>
+                  <span class="about-wrapped-goal-text"></span>
+                  <span class="about-wrapped-goal-track" aria-hidden="true"><span class="about-wrapped-goal-fill"></span></span>
+                </span>
+              </span>
+              <svg
+                class="about-group-arrow"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M9 18l6-6-6-6" />
+              </svg>
+            </button>
           </div>
 
           <div id="aboutReviewRoot" class="about-review-root hidden"></div>
@@ -538,10 +564,10 @@
                   target="_blank"
                   class="about-thanks-name"
                   data-open-new-tab="true"
-                  >routility</a
+                  >Routility</a
                 >
                 <span class="about-thanks-role">
-                  Trade tracker
+                  General help
                   <span class="about-thanks-hint">
                     <svg
                       width="12"

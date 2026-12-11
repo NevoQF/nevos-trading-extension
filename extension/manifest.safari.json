@@ -112,7 +112,6 @@
     {
       "js": [
         "shared/browser_compat.js",
-        "shared/rolimons_item_details.js",
         "content/friends_page.js"
       ],
       "matches": [
@@ -266,7 +265,7 @@
     "activeTab"
   ],
   "short_name": "Nevos Trade",
-  "version": "3.10.61",
+  "version": "3.10.62",
   "web_accessible_resources": [
     {
       "matches": [

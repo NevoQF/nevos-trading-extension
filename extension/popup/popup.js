@@ -1395,6 +1395,47 @@ function open_extension_tab(path = "popup/popup.html") {
   }
 }
 
+// Trading Wrapped: a banner on the Settings tab in December and January, and a link in About all year.
+const wrapped_banner_dismissed_key = "wrapped_banner_dismissed_year";
+
+async function render_wrapped_banner() {
+  let root = document.getElementById("wrapped-banner-root");
+  if (!root) return;
+  let now = new Date();
+  let month = now.getMonth();
+  // January still shows the year that just ended.
+  let year = month === 0 ? now.getFullYear() - 1 : now.getFullYear();
+  let saved = await get_storage([wrapped_banner_dismissed_key]);
+  if ((month !== 11 && month !== 0) || Number(saved[wrapped_banner_dismissed_key]) === year) {
+    root.replaceChildren();
+    return;
+  }
+  // The bars are decoration: a small equaliser, each with its own height and beat.
+  let bars = [38, 72, 54, 90, 46, 80, 62, 100, 58, 84, 42, 70]
+    .map((height, index) => `<i style="--h:${height}%;--d:${(index * -0.23).toFixed(2)}s"></i>`)
+    .join("");
+  root.innerHTML = `<div class="wrapped-banner">
+    <button type="button" class="wrapped-banner-open" id="wrapped-banner-open" aria-label="Play your ${year} Trading Wrapped">
+      <span class="wrapped-banner-glow" aria-hidden="true"></span>
+      <span class="wrapped-banner-copy">
+        <span class="wrapped-banner-eyebrow">Trading Wrapped</span>
+        <span class="wrapped-banner-year">${year}</span>
+        <span class="wrapped-banner-line">Your year in trades is ready.</span>
+      </span>
+      <span class="wrapped-banner-bars" aria-hidden="true">${bars}</span>
+      <span class="wrapped-banner-cta">Play<span class="wrapped-banner-cta-icon" aria-hidden="true"><svg width="9" height="10" viewBox="0 0 9 10"><path d="M1 0.6v8.8a.5.5 0 0 0 .76.43l7-4.4a.5.5 0 0 0 0-.86l-7-4.4A.5.5 0 0 0 1 .6z" fill="currentColor"/></svg></span></span>
+    </button>
+    <button type="button" class="wrapped-banner-close" id="wrapped-banner-close" aria-label="Hide this banner" title="Hide">×</button>
+  </div>`;
+  root.querySelector("#wrapped-banner-open").addEventListener("click", () => {
+    open_extension_tab("wrapped/wrapped.html");
+  });
+  root.querySelector("#wrapped-banner-close").addEventListener("click", async () => {
+    root.replaceChildren();
+    await set_storage({ [wrapped_banner_dismissed_key]: year });
+  });
+}
+
 function open_extension_popup(path = "popup/popup.html") {
   let url = chrome.runtime.getURL(path);
   let options = { url, type: "popup", width: 430, height: 720 };
@@ -7803,6 +7844,7 @@ function ms_default_config() {
     max_trades: 25,
     avoid_recent_days: 2,
     max_owned_days: 0,
+    skip_richest: 0,
     blocked_users: [],
     config_open: false,
     blocklist_open: false,
@@ -7889,6 +7931,13 @@ function ms_clamp_max_owned_days(value) {
   let n = Math.floor(Number(value));
   if (!Number.isFinite(n)) n = 0;
   return Math.max(0, Math.min(3650, n));
+}
+
+// Top N of Rolimons' value leaderboard to leave out; 0 = off.
+function ms_clamp_skip_richest(value) {
+  let n = Math.floor(Number(value));
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(1000, n);
 }
 
 function ms_normalize_blocked_users(raw) {
@@ -8107,6 +8156,7 @@ function ms_normalize_config(raw) {
     max_owned_days: ms_clamp_max_owned_days(
       cfg.max_owned_days != null ? cfg.max_owned_days : base.max_owned_days,
     ),
+    skip_richest: ms_clamp_skip_richest(cfg.skip_richest),
     blocked_users: ms_normalize_blocked_users(
       cfg.blocked_users != null ? cfg.blocked_users : base.blocked_users,
     ),
@@ -8352,6 +8402,8 @@ function ms_config_summary(cfg) {
   let skip = days > 0 ? `skip ${days}d` : "skip off";
   let parts = [online, `${sends} sends`, skip];
   if (owned > 0) parts.push(`own ≤${owned}d`);
+  let richest = ms_clamp_skip_richest(cfg?.skip_richest);
+  if (richest > 0) parts.push(`skip top ${richest}`);
   if (blocked > 0) parts.push(`${blocked} blocked`);
   return parts.join(" · ");
 }
@@ -8527,6 +8579,44 @@ function ms_start_polling(root) {
 
 // ms render: idle -> rendering (awaits) -> mounted ; a newer render retires the older one
 let ms_render_run = 0;
+
+// Mass Sending answers Roblox's 2-step codes only with the Authenticator App option. The panel checks the
+// account's setting every time it opens and says what to change; it stays quiet when the setting can't be read.
+// The answer is kept for a minute: the panel redraws on every setting change, and each redraw would
+// otherwise ask Roblox again (and make the notice flicker). "Check again" always asks.
+let ms_two_step_answer = { at: 0, value: null };
+const ms_two_step_answer_ms = 60000;
+
+async function paint_ms_two_step_notice(root, run, fresh = false) {
+  let box = root.querySelector("#ms-2sv-notice");
+  if (!box) return;
+  let res = !fresh && Date.now() - ms_two_step_answer.at < ms_two_step_answer_ms ? ms_two_step_answer.value : null;
+  if (!res) {
+    res = await new Promise((resolve) => {
+      try {
+        chrome.runtime.sendMessage({ type: "ms_two_step_check" }, (answer) => resolve(chrome.runtime.lastError ? null : answer));
+      } catch {
+        resolve(null);
+      }
+    });
+    if (res?.ok) ms_two_step_answer = { at: Date.now(), value: res };
+  }
+  if (run !== ms_render_run || !box.isConnected) return;
+  let message = res?.ok && res.state !== "ok" && res.state !== "unknown" ? String(res.message || "") : "";
+  box.hidden = !message;
+  if (!message) {
+    box.replaceChildren();
+    return;
+  }
+  box.innerHTML = `<div class="ms-2sv-title">Mass Sending needs Authenticator App</div>
+    <p class="ms-2sv-copy">${escape_html(message)}</p>
+    <div class="ms-2sv-actions">
+      <a class="ms-2sv-link" href="https://www.roblox.com/my/account#!/security" target="_blank" rel="noopener noreferrer" data-open-new-tab="true">Open security settings</a>
+      <button type="button" class="ms-2sv-recheck">Check again</button>
+    </div>`;
+  bind_popup_external_links();
+  box.querySelector(".ms-2sv-recheck")?.addEventListener("click", () => void paint_ms_two_step_notice(root, ms_render_run, true));
+}
 
 async function render_mass_send_panel(root) {
   if (!root) return;
@@ -8825,6 +8915,19 @@ async function render_mass_send_panel(root) {
               <span class="ms-config-suffix">days</span>
             </span>
           </label>
+          <label class="ms-config-row">
+            <span class="ms-config-row-label">
+              Skip richest
+              ${ms_field_help_html(
+                "About skip richest",
+                "Skip owners who are among this many richest players on Rolimons’ value leaderboard. 0 = off, up to 1000.",
+              )}
+            </span>
+            <span class="ms-config-row-control">
+              <input type="number" id="ms-skip-richest" min="0" max="1000" step="50" value="${cfg.skip_richest}" />
+              <span class="ms-config-suffix">players</span>
+            </span>
+          </label>
           <div class="ms-blocklist${cfg.blocklist_open ? " is-open" : ""}">
             <button type="button" class="ms-blocklist-toggle" id="ms-blocklist-toggle" aria-expanded="${cfg.blocklist_open ? "true" : "false"}" aria-controls="ms-blocklist-body">
               <span class="ms-blocklist-toggle-copy">
@@ -8884,6 +8987,7 @@ async function render_mass_send_panel(root) {
           </div>
         </div>
       </div>
+      <div class="ms-2sv-notice" id="ms-2sv-notice" role="status" hidden></div>
       <div class="ms-2fa-box" id="ms-2fa-box" hidden>
         <div class="ms-2fa-title" id="ms-2fa-title">Enter 2FA code</div>
         <p class="ms-2fa-copy" id="ms-2fa-copy">Mass Sending needs your Roblox authenticator code to keep sending.</p>
@@ -8912,6 +9016,7 @@ async function render_mass_send_panel(root) {
   if (progress?.running) ms_start_polling(root);
   void trade_ads_fill_thumbnails(root);
   void ms_fill_user_avatars(root);
+  void paint_ms_two_step_notice(root, run);
   if (typeof init_tap_tooltips === "function") init_tap_tooltips(root);
   bind_popup_external_links();
 
@@ -9108,6 +9213,9 @@ async function render_mass_send_panel(root) {
     let max_owned_days = ms_clamp_max_owned_days(
       root.querySelector("#ms-max-owned-days")?.value,
     );
+    let skip_richest = ms_clamp_skip_richest(
+      root.querySelector("#ms-skip-richest")?.value,
+    );
     let offer_robux = ms_clamp_robux(
       root.querySelector("#ms-offer-robux")?.value,
     );
@@ -9120,6 +9228,7 @@ async function render_mass_send_panel(root) {
       max_trades: max_trades > 0 ? max_trades : cfg.max_trades,
       avoid_recent_days,
       max_owned_days,
+      skip_richest,
       offer_robux,
       request_robux,
     });
@@ -9134,6 +9243,8 @@ async function render_mass_send_panel(root) {
     if (max_el && cfg.max_trades > 0) max_el.value = String(cfg.max_trades);
     if (days_el) days_el.value = String(cfg.avoid_recent_days);
     if (owned_el) owned_el.value = String(cfg.max_owned_days);
+    let richest_el = root.querySelector("#ms-skip-richest");
+    if (richest_el) richest_el.value = String(cfg.skip_richest);
     if (offer_rbx_el) offer_rbx_el.value = String(cfg.offer_robux);
     if (request_rbx_el) request_rbx_el.value = String(cfg.request_robux);
     if (summary_el) summary_el.textContent = ms_config_summary(cfg);
@@ -9216,6 +9327,9 @@ async function render_mass_send_panel(root) {
     void persist_filters();
   });
   root.querySelector("#ms-max-owned-days")?.addEventListener("change", () => {
+    void persist_filters();
+  });
+  root.querySelector("#ms-skip-richest")?.addEventListener("change", () => {
     void persist_filters();
   });
   root.querySelector("#ms-offer-robux")?.addEventListener("change", () => {
@@ -9543,6 +9657,7 @@ async function render_mass_send_panel(root) {
         max_trades: cfg.max_trades,
         avoid_recent_days: cfg.avoid_recent_days,
         max_owned_days: cfg.max_owned_days,
+        skip_richest: cfg.skip_richest,
         blocked_users: cfg.blocked_users,
       },
     });
@@ -9574,8 +9689,15 @@ refresh_all_panels().then(() => maybe_focus_mass_send_2fa()).then(open_import_fr
 // Opened by open_import_in_tab: land on the import button with a short note.
 async function open_import_from_hash() {
   let target = location.hash.slice(1);
-  if (target !== "settings-import" && target !== "mass-import") return;
+  if (target !== "settings-import" && target !== "mass-import" && target !== "alerts-import") return;
   history.replaceState(null, "", location.pathname);
+  if (target === "alerts-import") {
+    // The import button is in Ads → Trade Ad Notifications → Settings; the alerts panel opens it once loaded.
+    globalThis.__nte_ads_active_category = "notifs";
+    globalThis.__nte_import_hint = "alerts";
+    document.querySelector('.tab[data-tab="tradeads"]')?.click();
+    return;
+  }
   if (target === "settings-import") {
     document.querySelector('.tab[data-tab="about"]')?.click();
     set_settings_status("Click Import again to pick your file.");
@@ -9605,6 +9727,70 @@ try {
   });
 } catch {}
 render_permissions_banner();
+void render_wrapped_banner();
+document.getElementById("openWrappedBtn")?.addEventListener("click", () => {
+  open_extension_tab("wrapped/wrapped.html");
+});
+// The goal set on Wrapped's last slide, under its link in About: how close the user is. Asked for once the
+// link is on screen, since counting a year's trades reads the trade list.
+function wrapped_goal_short(n) {
+  let value = Math.max(0, Number(n) || 0);
+  let trim = (x) => String(Number(x.toFixed(1)));
+  if (value >= 1e9) return `${trim(value / 1e9)}B`;
+  if (value >= 1e6) return `${trim(value / 1e6)}M`;
+  if (value >= 1e3) return `${trim(value / 1e3)}K`;
+  return String(Math.round(value));
+}
+
+async function render_wrapped_goal() {
+  let line = document.getElementById("aboutWrappedGoal");
+  if (!line) return;
+  let res = await new Promise((resolve) => {
+    try {
+      chrome.runtime.sendMessage({ type: "wrapped_goal_progress" }, (answer) => resolve(chrome.runtime.lastError ? null : answer));
+    } catch {
+      resolve(null);
+    }
+  });
+  let goal = res?.ok ? res.goal : null;
+  if (!goal) {
+    line.hidden = true;
+    return;
+  }
+  let shown = (n) => (goal.kind === "value" ? wrapped_goal_short(n) : format_number(n));
+  let target = goal.kind === "value" ? `${shown(goal.target)} value` : `${shown(goal.target)} trades`;
+  let share = 0;
+  let text = `${goal.year} goal: ${target}`;
+  if (res.over) text = `Your ${goal.year} goal is waiting in your Wrapped`;
+  else if (res.upcoming) text = `${goal.year} goal: ${target}, from Jan 1`;
+  else if (res.now != null) {
+    share = Math.min(1, res.now / goal.target);
+    text = share >= 1 ? `${goal.year} goal hit: ${target}` : `${goal.year} goal: ${shown(res.now)} of ${target} · ${Math.floor(share * 100)}%`;
+  }
+  line.querySelector(".about-wrapped-goal-text").textContent = text;
+  line.querySelector(".about-wrapped-goal-fill").style.width = `${Math.round(share * 100)}%`;
+  line.querySelector(".about-wrapped-goal-track").hidden = res.over === true;
+  line.hidden = false;
+}
+
+(() => {
+  let link = document.getElementById("openWrappedBtn");
+  if (!link) return;
+  if (typeof IntersectionObserver !== "function") return void render_wrapped_goal();
+  let seen = new IntersectionObserver((entries) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return;
+    seen.disconnect();
+    void render_wrapped_goal();
+  });
+  seen.observe(link);
+})();
+// The About link shows the year the recap covers: the running one from November, the last one before.
+(() => {
+  let mark = document.getElementById("aboutWrappedMark");
+  let now = new Date();
+  let year = now.getMonth() >= 10 ? now.getFullYear() : now.getFullYear() - 1;
+  if (mark) mark.textContent = String(year).slice(-2);
+})();
 document.getElementById("brandImage").src = get_asset_url(
   "assets/icons/logo128.png",
 );

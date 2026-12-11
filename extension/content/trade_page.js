@@ -17023,6 +17023,8 @@
       .limited-icon-container[data-nte-uaid-link="1"],.limited-hover-target[data-nte-uaid-link="1"],.icon-shop-limited[data-nte-uaid-link="1"]{cursor:pointer!important}
       /* Projected/rare flags: top-right */
       .item-card-container .item-card-link .flagBox,.trade-request-item .flagBox{left:auto!important;right:2px!important;top:2px!important}
+      /* The RAP signal keeps the corner, so the flags (rare, projected, demand score) sit to its left. */
+      .item-card-container .item-card-link.nte-has-rap-signal .flagBox,.trade-request-item.nte-has-rap-signal .flagBox{right:36px!important}
       /* Fight mode: only elevate floating panels, not the inline action buttons.
          Mega z-index on History/Analyze was covering the robux/value row above. */
       html.nte-trade-ui-fight .nte-history-panel{z-index:1200!important}

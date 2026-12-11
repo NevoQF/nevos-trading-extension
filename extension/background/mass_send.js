@@ -1001,6 +1001,73 @@ function ms_filter_owners_by_owned_days(candidates, max_owned_days, all_owners =
   return out;
 }
 
+// "Skip richest": owners in the top N of Rolimons' value leaderboard are left out.
+// The leaderboard is a plain page of 50 players; the ids are kept for a day.
+const ms_richest_max = 1000;
+const ms_richest_page_size = 50;
+const ms_richest_cache_key = "mass_send_richest_ids";
+const ms_richest_cache_ms = 24 * 60 * 60 * 1000;
+const ms_richest_page_gap_ms = 1200;
+
+function ms_clamp_skip_richest(value) {
+  let n = Math.floor(Number(value));
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(ms_richest_max, n);
+}
+
+// Player ids on one leaderboard page, in rank order.
+function ms_parse_richest_page(html) {
+  let ids = [];
+  for (let match of String(html || "").matchAll(/href="\/player\/(\d+)"/g)) {
+    let id = Number(match[1]);
+    if (id > 0 && !ids.includes(id)) ids.push(id);
+  }
+  return ids;
+}
+
+async function ms_fetch_richest_ids(top_n, on_status) {
+  let want = ms_clamp_skip_richest(top_n);
+  if (!want) return [];
+  let cached = await get_local_value(ms_richest_cache_key);
+  let cached_ids = Array.isArray(cached?.ids) ? cached.ids : [];
+  let cache_covers = cached_ids.length >= want;
+  if (cache_covers && Date.now() - (Number(cached?.at) || 0) < ms_richest_cache_ms)
+    return cached_ids.slice(0, want);
+  let ids = [];
+  let pages = Math.ceil(want / ms_richest_page_size);
+  try {
+    for (let page = 1; page <= pages; page++) {
+      if (ms_abort) return [];
+      on_status?.(`Loading Rolimons' richest players (${page}/${pages})…`);
+      let res = await fetch_with_timeout(
+        `https://www.rolimons.com/leaderboard/${page}`,
+        { credentials: "omit" },
+        60000,
+      );
+      if (!res.ok) throw new Error(`Rolimons returned ${res.status}`);
+      let page_ids = ms_parse_richest_page(await res.text());
+      // A full page has 50 players; far fewer means the page is not the leaderboard we know.
+      if (page_ids.length < ms_richest_page_size / 2) throw new Error("the page could not be read");
+      for (let id of page_ids) if (!ids.includes(id)) ids.push(id);
+      if (page < pages) await ms_sleep(ms_richest_page_gap_ms);
+    }
+  } catch (err) {
+    // An older saved list still beats sending to people the user asked to skip.
+    if (cache_covers) return cached_ids.slice(0, want);
+    throw new Error(
+      `Couldn't load Rolimons' richest players list (${err?.message || err}). Set Skip richest to 0, or try again later.`,
+    );
+  }
+  await set_local_value(ms_richest_cache_key, { at: Date.now(), ids });
+  return ids.slice(0, want);
+}
+
+function ms_filter_richest_users(candidates, richest_ids) {
+  let richest = new Set((richest_ids || []).map(Number));
+  if (!richest.size) return candidates || [];
+  return (candidates || []).filter((row) => !richest.has(Number(row?.user_id) || 0));
+}
+
 function ms_filter_blocked_users(candidates, blocked_users) {
   if (!Array.isArray(candidates) || !candidates.length) return candidates || [];
   let blocked = new Set();
@@ -1359,6 +1426,9 @@ function ms_2fa_failed_error(detail) {
   if (/2fa|two step|verification|authenticator|challenge/i.test(extra)) {
     return extra.length > 160 ? `${extra.slice(0, 157)}…` : extra;
   }
+  // The verify call never got an answer: most often the account isn't on the Authenticator App option.
+  if (/failed to fetch|networkerror|load failed/i.test(extra))
+    return `Could not solve 2FA (${extra.slice(0, 60)}). Mass Sending only works with Roblox's Authenticator App 2-step option: check Settings → Security on Roblox.`;
   // Roblox often returns item/asset errors after an incomplete challenge continue.
   return `Could not solve 2FA (${extra.slice(0, 100)}).`;
 }
@@ -1761,28 +1831,55 @@ async function ms_get_2fa_code(avoid_code = null, run_id) {
   return { code: manual, source: "manual", secret: null };
 }
 
-// Mass send answers Roblox's trade 2FA with authenticator codes only. Security keys and passkeys
-// (also what Roblox's stronger account protection asks for) can't be answered from the extension.
-// Returns a message to stop with, or "" when the check passes or can't be read.
-async function ms_unsupported_2fa_reason(user_id) {
+// Mass send answers Roblox's trade 2FA with authenticator codes only. Roblox lets an account pick one
+// 2-step option in Settings → Security (None, Email, Authenticator App, or Hardware Security Keys &
+// Authenticator App), and Enhanced protection (passkeys or security keys) sits on top of those.
+//   ok: Authenticator App, the one option the extension can answer
+//   security_key: security keys, passkeys or Enhanced protection; Roblox blocks those trades and emails you
+//   email: email (or text) codes, which can't be filled in automatically
+//   none: 2-step verification is off; trades may still go through, but a code Roblox asks for can't be filled
+//   unknown: the setting couldn't be read
+const ms_two_step_fix = "In Roblox, open Settings → Security and pick Authenticator App (Very Secure).";
+// Why a setting won't work. The panel's notice shows it under its own title; when Start stops, it gets a
+// lead sentence instead.
+const ms_two_step_reasons = {
+  security_key: "Security keys, passkeys and Enhanced protection can't be answered from the extension: Roblox blocks those trades and emails you. Turn Enhanced protection off too.",
+  email: "Email codes can't be filled in automatically.",
+  none: "2-step verification is off. If Roblox asks for a code while sending, only an Authenticator App code can be filled in.",
+};
+
+function ms_two_step_message(state, with_lead) {
+  let reason = ms_two_step_reasons[state];
+  if (!reason) return "";
+  return `${with_lead ? "Mass Sending needs Roblox's Authenticator App 2-step option. " : ""}${reason} ${ms_two_step_fix}`;
+}
+
+async function ms_two_step_state(user_id) {
   try {
     let res = await fetch_with_timeout(
       `https://twostepverification.roblox.com/v1/users/${user_id}/configuration`,
       { credentials: "include" },
     );
-    if (!res.ok) return "";
+    if (!res.ok) return "unknown";
     let config = await res.json();
     let enabled = new Set(
       (Array.isArray(config?.methods) ? config.methods : [])
         .filter((m) => m?.enabled)
         .map((m) => String(m.mediaType || "").toLowerCase()),
     );
-    if (enabled.has("securitykey") || enabled.has("passkey"))
-      return "Mass send doesn't work with security keys or passkeys turned on for 2-step verification: Roblox blocks those trades and emails you. Turn security keys off and use an authenticator app, or send trades by hand.";
-    if (enabled.size && !enabled.has("authenticator"))
-      return "Mass send needs an authenticator app for 2-step verification. Email or SMS codes can't be filled in automatically.";
-  } catch {}
-  return "";
+    if (enabled.has("securitykey") || enabled.has("passkey")) return "security_key";
+    if (enabled.has("authenticator")) return "ok";
+    // Only code-by-message methods count as "email"; other entries (recovery codes and the like) are not a 2-step option.
+    return enabled.has("email") || enabled.has("sms") ? "email" : "none";
+  } catch {
+    return "unknown";
+  }
+}
+
+// A message to stop with before any send, or "" when the setting can work (or can't be read).
+async function ms_unsupported_2fa_reason(user_id) {
+  let state = await ms_two_step_state(user_id);
+  return state === "security_key" || state === "email" ? ms_two_step_message(state, true) : "";
 }
 
 function ms_extract_challenge_info(resp) {
@@ -2245,6 +2342,7 @@ async function ms_run(config) {
     let offer_robux = ms_clamp_robux(config?.offer_robux);
     let request_robux = ms_clamp_robux(config?.request_robux);
     let max_owned_days = ms_clamp_max_owned_days(config?.max_owned_days);
+    let skip_richest = ms_clamp_skip_richest(config?.skip_richest);
     let blocked_users = Array.isArray(config?.blocked_users)
       ? config.blocked_users
       : [];
@@ -2315,6 +2413,15 @@ async function ms_run(config) {
     note_pool(`within max owned days`, candidates);
     candidates = ms_filter_blocked_users(candidates, blocked_users);
     note_pool("not blocked", candidates);
+    if (skip_richest > 0 && candidates.length) {
+      let richest = await ms_fetch_richest_ids(skip_richest, (text) => {
+        if (!is_stale()) ms_state.status = text;
+      });
+      if (ms_abort || is_stale()) throw new Error("Cancelled by user");
+      candidates = ms_filter_richest_users(candidates, richest);
+      note_pool(`outside the ${skip_richest} richest`, candidates);
+      ms_state.status = "Filtering recipients…";
+    }
     if (ms_pending_send) {
       await Promise.race([
         ms_pending_send,
@@ -2627,6 +2734,16 @@ function mass_send_handle_message(message, respond) {
     ms_stop_now();
     respond({ ok: true });
     return false;
+  }
+  // The settings window asks when Mass Sending opens, so the user hears about a 2-step option that
+  // won't work before they set anything up.
+  if (message.type === "ms_two_step_check") {
+    (async () => {
+      let me = await (typeof get_authenticated_user_cached === "function" ? get_authenticated_user_cached() : null).catch(() => null);
+      let state = Number(me?.id) > 0 ? await ms_two_step_state(Number(me.id)) : "unknown";
+      respond({ ok: true, state, message: ms_two_step_message(state, false), blocks: state === "security_key" || state === "email" });
+    })();
+    return true;
   }
   if (message.type === "ms_recent") {
     (async () => {

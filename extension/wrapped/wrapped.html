@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Trading Wrapped</title>
+    <link rel="icon" href="../assets/icons/logo32.png" />
+    <link rel="preload" href="../assets/fonts/MonaSans-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="wrapped.css" />
+    <link rel="stylesheet" href="wrapped_story.css" />
+    <link rel="stylesheet" href="wrapped_recap.css" />
+    <script src="../shared/browser_compat.js"></script>
+    <script src="../shared/build_variant.js"></script>
+    <script src="../shared/wrapped_stats.js"></script>
+    <script src="wrapped_loader.js" defer></script>
+    <script src="wrapped_dom.js" defer></script>
+    <script src="wrapped_charts.js" defer></script>
+    <script src="wrapped_card.js" defer></script>
+    <script src="wrapped_pictures.js" defer></script>
+    <script src="wrapped_share.js" defer></script>
+    <script src="wrapped_slides.js" defer></script>
+    <script src="wrapped_story.js" defer></script>
+    <script src="wrapped_recap.js" defer></script>
+    <script src="wrapped.js" defer></script>
+  </head>
+  <body data-state="booting" data-read="idle">
+    <div class="w-backdrop" aria-hidden="true">
+      <span class="w-glow w-glow-a"></span>
+      <span class="w-glow w-glow-b"></span>
+      <span class="w-glow w-glow-c"></span>
+      <span class="w-grain" id="w-grain"></span>
+    </div>
+
+    <header class="w-chrome" id="w-chrome">
+      <div class="w-segments" id="w-segments" role="group" aria-label="Slides"></div>
+      <div class="w-chrome-row">
+        <div class="w-brand">
+          <img id="w-logo" class="w-brand-logo" alt="" width="22" height="22" />
+          <span class="w-brand-name">Trading Wrapped</span>
+          <span class="w-brand-year" id="w-brand-year"></span>
+        </div>
+        <p class="w-read" id="w-read" hidden><span class="w-read-text" id="w-read-text"></span></p>
+        <div class="w-controls">
+          <button type="button" class="w-ctl is-primary" id="w-share-open" hidden><svg class="w-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg><span class="w-ctl-label">Share</span></button>
+          <button type="button" class="w-ctl" id="w-pause" hidden><svg class="w-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="w-icon-pause" d="M8 5v14M16 5v14"/><path class="w-icon-play" d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg><span class="w-ctl-label">Pause</span></button>
+          <button type="button" class="w-ctl" id="w-open-recap" hidden><svg class="w-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg><span class="w-ctl-label">Full recap</span></button>
+          <button type="button" class="w-ctl" id="w-open-story" hidden><svg class="w-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg><span class="w-ctl-label">Play the story</span></button>
+        </div>
+      </div>
+    </header>
+    <p class="w-sr" id="w-read-live" aria-live="polite"></p>
+
+    <main class="w-main" id="w-main">
+      <section class="w-loader" id="w-loader" hidden>
+        <p class="w-eyebrow">Trading Wrapped</p>
+        <div class="w-loader-year" id="w-loader-year" aria-hidden="true">
+          <span class="w-loader-ghost" id="w-loader-ghost"></span>
+          <span class="w-loader-fill" id="w-loader-fill"></span>
+        </div>
+        <p class="w-loader-step" id="w-loader-step" aria-live="polite"></p>
+        <p class="w-loader-detail" id="w-loader-detail"></p>
+        <ul class="w-loader-parts" id="w-loader-parts" aria-label="What's loading"></ul>
+        <div class="w-loader-skip" id="w-loader-skip" hidden>
+          <button type="button" class="w-btn w-btn-quiet w-loader-skip-btn" id="w-loader-skip-btn">Skip the wait</button>
+          <p class="w-loader-skip-note">Not recommended: the story starts with part of your year, and slides that aren't ready are skipped.</p>
+        </div>
+      </section>
+
+      <section class="w-story" id="w-story" hidden aria-label="Your year, slide by slide">
+        <div class="w-slides" id="w-slides" aria-live="polite"></div>
+        <button type="button" class="w-nav is-prev" id="w-nav-prev" aria-label="Previous slide" hidden><svg class="w-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+        <button type="button" class="w-nav is-next" id="w-nav-next" aria-label="Next slide" hidden><svg class="w-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+        <p class="w-hint" id="w-hint">Click or press → to move on. Hold to pause.</p>
+      </section>
+
+      <section class="w-recap" id="w-recap" hidden aria-label="Full recap">
+        <div class="w-recap-grid" id="w-recap-grid"></div>
+        <footer class="w-foot">
+          <p>
+            Wins, losses and totals use today's Rolimons values (RAP for items without one), not the values on the
+            day of the trade. Robux you received is counted after Roblox's 30% fee. Value history, rank and badges
+            come from your public Rolimons page. Everything is worked out in your browser, and your trades for the
+            year are saved there so the next visit is instant.
+            <button type="button" class="w-link" id="w-forget">Delete the saved copy</button>
+          </p>
+          <nav class="w-years" id="w-years" aria-label="Year"></nav>
+        </footer>
+      </section>
+
+      <section class="w-message" id="w-message" hidden>
+        <h2 class="w-message-title" id="w-message-title"></h2>
+        <p class="w-message-copy" id="w-message-copy"></p>
+        <a class="w-btn" id="w-message-action" hidden></a>
+      </section>
+    </main>
+  </body>
+</html>

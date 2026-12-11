@@ -517,7 +517,9 @@
         return true;
       })
       .map((tag) => trade_ad_notif_tag_slug_by_code[tag] || "")
-      .filter((slug) => slug && slug !== "any" && slug !== "adds")
+      .filter((slug) => slug && slug !== "any")
+      // Adds goes first: an ad that asks for adds must always say so.
+      .sort((a, b) => (b === "adds") - (a === "adds"))
       .slice(0, 3)
       .map((slug) => trade_ad_notif_tag_slot_html(slug));
     let offered_ids = offers
@@ -635,7 +637,53 @@
       seen.add(key);
       out.push(value);
     }
-    return out.slice(0, 200);
+    return out.slice(0, 1000);
+  }
+
+  // Reads this panel's export, a plain list of names (JSON array or one per line) and Mass Sending block lists.
+  function trade_ad_notif_parse_ignore_import(text) {
+    let raw = String(text || "").trim();
+    let rows;
+    if (/^[\[{]/.test(raw)) {
+      let parsed;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        throw new Error("That file is not valid JSON.");
+      }
+      rows = Array.isArray(parsed)
+        ? parsed
+        : parsed?.users || parsed?.ignoredUsers || parsed?.blocked_users || parsed?.blocklist;
+      if (!Array.isArray(rows)) throw new Error("No usernames found in that file.");
+    } else {
+      rows = raw.split(/[\r\n,]+/g);
+    }
+    let names = [];
+    for (let row of rows) {
+      let name = String(typeof row === "string" ? row : row?.name || row?.username || "").trim();
+      // Roblox usernames only, which also drops the "User 123" placeholders of id-only block lists.
+      if (/^[A-Za-z0-9_]{3,20}$/.test(name)) names.push(name);
+    }
+    return names;
+  }
+
+  function trade_ad_notif_download_ignore_list(names) {
+    let payload = {
+      type: "extension-trade-ad-ignore-list",
+      version: 1,
+      exported_at: new Date().toISOString(),
+      users: names,
+    };
+    let url = URL.createObjectURL(
+      new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }),
+    );
+    let link = document.createElement("a");
+    link.href = url;
+    link.download = `trade-ad-ignore-list-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   function trade_ad_notif_watch_badge_label(state) {
@@ -1093,6 +1141,32 @@
                 </span>
                 <input type="checkbox" id="ta-notif-settings-hide-repeats" ${state?.hideRepeatAds === true ? "checked" : ""} />
               </label>
+              <label class="ta-notif-settings-toggle-row">
+                <span>
+                  <strong>Include ads asking for adds</strong>
+                  <em>Show ads with the Adds tag. The profit shown assumes you add nothing.</em>
+                </span>
+                <input type="checkbox" id="ta-notif-settings-include-adds" ${state?.includeAddsAds === true ? "checked" : ""} />
+              </label>
+              <div class="ta-notif-settings-row">
+                <div>
+                  <strong>Hide traders with many ads</strong>
+                  <em>By trade ads posted. Also hides them on Rolimons' trade ads page.</em>
+                </div>
+                <select id="ta-notif-settings-hide-ad-tier" aria-label="Hide traders with many ads">
+                  ${[
+                    [0, "Off"],
+                    [100, "100+ ads"],
+                    [1000, "1,000+ ads"],
+                    [10000, "10,000+ ads"],
+                  ]
+                    .map(
+                      ([tier, label]) =>
+                        `<option value="${tier}" ${Number(state?.hideAdTier) === tier ? "selected" : ""}>${label}</option>`,
+                    )
+                    .join("")}
+                </select>
+              </div>
               <div class="ta-notif-settings-row">
                 <div>
                   <strong>Items</strong>
@@ -1105,9 +1179,50 @@
             </section>
 
             <section class="ta-notif-settings-section">
-              <div class="ta-notif-settings-section-title">Ignore users</div>
+              <div class="ta-notif-settings-section-title">Discord</div>
+              <label class="ta-notif-settings-toggle-row">
+                <span>
+                  <strong>Send alerts to Discord</strong>
+                  <em>Each new trade ad goes to your webhook, with the trader's name, value and links</em>
+                </span>
+                <input type="checkbox" id="ta-notif-settings-webhook-enabled" ${state?.webhookEnabled === true ? "checked" : ""} />
+              </label>
+              <label class="ta-notif-settings-field">
+                <span>Webhook link</span>
+                <input type="url" id="ta-notif-settings-webhook-url" placeholder="https://discord.com/api/webhooks/..." spellcheck="false" autocomplete="off" value="${escape_html(state?.webhookUrl || "")}" />
+              </label>
+              <label class="ta-notif-settings-toggle-row">
+                <span>
+                  <strong>Ping me</strong>
+                  <em>Mentions you, so Discord notifies you</em>
+                </span>
+                <input type="checkbox" id="ta-notif-settings-webhook-ping" ${state?.webhookPing === true ? "checked" : ""} />
+              </label>
+              <label class="ta-notif-settings-field">
+                <span>Your Discord user ID</span>
+                <input type="text" inputmode="numeric" id="ta-notif-settings-webhook-discord-id" placeholder="123456789012345678" spellcheck="false" autocomplete="off" value="${escape_html(state?.webhookDiscordId || "")}" />
+              </label>
+              <div class="ta-notif-settings-row">
+                <div>
+                  <strong>Test it</strong>
+                  <em id="ta-notif-settings-webhook-status" role="status">${escape_html(state?.webhookLastError ? `Last send failed: ${state.webhookLastError}` : "Sends one alert to the webhook above.")}</em>
+                </div>
+                <button type="button" class="ta-notif-settings-secondary-btn" id="ta-notif-settings-webhook-test">Send a test</button>
+              </div>
+              <p class="ta-notif-settings-hint">Webhook: Server Settings → Integrations → Webhooks → Copy Webhook URL. User ID: turn on Developer Mode in Discord, then right-click your name → Copy User ID.</p>
+            </section>
+
+            <section class="ta-notif-settings-section">
+              <div class="ta-notif-settings-section-head">
+                <div class="ta-notif-settings-section-title">Ignore users</div>
+                <div class="ta-notif-settings-io">
+                  <button type="button" class="ta-notif-settings-text-btn" id="ta-notif-settings-ignore-import" title="Add usernames from a file">Import</button>
+                  <button type="button" class="ta-notif-settings-text-btn" id="ta-notif-settings-ignore-export" title="Save this list as a file">Export</button>
+                  <input type="file" id="ta-notif-settings-ignore-file" accept="application/json,.json,text/plain,.txt" hidden />
+                </div>
+              </div>
               <textarea id="ta-notif-settings-ignore-input" class="ta-notif-settings-textarea" spellcheck="false" placeholder="TraderOne&#10;TraderTwo">${escape_html(ignored.join("\n"))}</textarea>
-              <p class="ta-notif-settings-hint">One username per line. Their ads will never show.</p>
+              <p class="ta-notif-settings-hint" id="ta-notif-settings-ignore-hint">One username per line. Their ads will never show.</p>
             </section>
 
             <section class="ta-notif-settings-section">
@@ -1150,11 +1265,44 @@
       let close_btn = overlay.querySelector(".ta-notif-settings-close");
       let cancel_btn = overlay.querySelector('[data-role="cancel"]');
       let save_btn = overlay.querySelector('[data-role="save"]');
+      let webhook_enabled_input = overlay.querySelector("#ta-notif-settings-webhook-enabled");
+      let webhook_url_input = overlay.querySelector("#ta-notif-settings-webhook-url");
+      let webhook_ping_input = overlay.querySelector("#ta-notif-settings-webhook-ping");
+      let webhook_id_input = overlay.querySelector("#ta-notif-settings-webhook-discord-id");
+      let webhook_status = overlay.querySelector("#ta-notif-settings-webhook-status");
+      let webhook_test_btn = overlay.querySelector("#ta-notif-settings-webhook-test");
 
       let finish = (result) => {
         overlay.remove();
         resolve(result);
       };
+
+      let is_webhook_link = (value) =>
+        typeof normalize_inbound_trade_notification_webhook_url === "function"
+          ? !!normalize_inbound_trade_notification_webhook_url(value)
+          : /^https:\/\/(www\.)?discord\.com\/api\/webhooks\//i.test(String(value || "").trim());
+      let discord_id_of = () => String(webhook_id_input?.value || "").replace(/[<@!>\s]/g, "");
+      // Settings that can't work are caught here, next to the field to fix, instead of failing later.
+      let webhook_problem = () => {
+        if (!webhook_enabled_input?.checked) return null;
+        if (!is_webhook_link(webhook_url_input.value))
+          return { text: "That isn't a Discord webhook link. It starts with https://discord.com/api/webhooks/", field: webhook_url_input };
+        if (webhook_ping_input?.checked && !/^\d{5,30}$/.test(discord_id_of()))
+          return { text: "Enter your Discord user ID (numbers only) to be pinged, or turn Ping me off.", field: webhook_id_input };
+        return null;
+      };
+
+      webhook_test_btn?.addEventListener("click", async () => {
+        webhook_test_btn.disabled = true;
+        webhook_status.textContent = "Sending…";
+        let res = await trade_ad_notif_send("trade_ad_notifications_test_webhook", {
+          webhookUrl: webhook_url_input.value,
+          webhookPing: webhook_ping_input.checked,
+          webhookDiscordId: discord_id_of(),
+        });
+        webhook_test_btn.disabled = false;
+        webhook_status.textContent = res?.ok ? "Sent. Check your Discord channel." : res?.error || "Couldn't send the test.";
+      });
 
       let refresh_dismissed_list = () => {
         if (!dismissed_list) return;
@@ -1179,6 +1327,53 @@
       };
 
       refresh_dismissed_list();
+
+      let ignore_hint = overlay.querySelector("#ta-notif-settings-ignore-hint");
+      let ignore_file = overlay.querySelector("#ta-notif-settings-ignore-file");
+      let ignore_import_btn = overlay.querySelector("#ta-notif-settings-ignore-import");
+      let set_ignore_hint = (text) => {
+        if (ignore_hint) ignore_hint.textContent = text;
+      };
+      let ignore_names_now = () =>
+        trade_ad_notif_normalize_ignore_names(String(ignore_input.value || "").split(/\r?\n/g));
+      let count_names = (n) => `${n} name${n === 1 ? "" : "s"}`;
+
+      overlay.querySelector("#ta-notif-settings-ignore-export")?.addEventListener("click", () => {
+        let names = ignore_names_now();
+        trade_ad_notif_download_ignore_list(names);
+        set_ignore_hint(names.length ? `Exported ${count_names(names.length)}.` : "Exported an empty list.");
+      });
+      ignore_import_btn?.addEventListener("click", async () => {
+        // A file picker closes the toolbar window, so the import moves to a full tab first.
+        if (typeof open_import_in_tab === "function" && (await open_import_in_tab("alerts-import"))) return;
+        ignore_file.value = "";
+        ignore_file.click();
+      });
+      ignore_file?.addEventListener("change", async () => {
+        let file = ignore_file.files?.[0];
+        if (!file) return;
+        try {
+          let incoming = trade_ad_notif_parse_ignore_import(await file.text());
+          if (!incoming.length) throw new Error("No usernames found in that file.");
+          let before = ignore_names_now();
+          let merged = trade_ad_notif_normalize_ignore_names([...before, ...incoming]);
+          ignore_input.value = merged.join("\n");
+          let added = merged.length - before.length;
+          set_ignore_hint(
+            added
+              ? `Added ${count_names(added)}. Save to apply.`
+              : "Every name in that file is already on the list.",
+          );
+        } catch (err) {
+          set_ignore_hint(err?.message || "Could not read that file.");
+        }
+      });
+      // Opened in a tab for an import (see open_import_in_tab): point at the button.
+      if (globalThis.__nte_import_hint === "alerts") {
+        globalThis.__nte_import_hint = "";
+        set_ignore_hint("Click Import again to pick your file.");
+        setTimeout(() => ignore_import_btn?.scrollIntoView({ block: "center" }), 0);
+      }
 
       clear_dismissed_btn?.addEventListener("click", () => {
         dismissed = [];
@@ -1215,6 +1410,12 @@
       });
 
       save_btn.addEventListener("click", () => {
+        let problem = webhook_problem();
+        if (problem) {
+          webhook_status.textContent = problem.text;
+          problem.field?.focus();
+          return;
+        }
         let lines = String(ignore_input.value || "")
           .split(/\r?\n/g)
           .map((s) => s.trim())
@@ -1224,8 +1425,14 @@
           minOverpayPercent: Math.max(0, Number(percent_input.value) || 0),
           ignoreProjecteds: projected_input?.checked === true,
           hideRepeatAds: overlay.querySelector("#ta-notif-settings-hide-repeats")?.checked === true,
+          includeAddsAds: overlay.querySelector("#ta-notif-settings-include-adds")?.checked === true,
+          hideAdTier: Number(overlay.querySelector("#ta-notif-settings-hide-ad-tier")?.value) || 0,
           ignoredUsers: trade_ad_notif_normalize_ignore_names(lines),
           dismissedTrades: dismissed,
+          webhookEnabled: webhook_enabled_input?.checked === true,
+          webhookUrl: String(webhook_url_input?.value || "").trim(),
+          webhookPing: webhook_ping_input?.checked === true,
+          webhookDiscordId: discord_id_of(),
         });
       });
 
@@ -1596,7 +1803,7 @@
         ? `<div class="ta-notifs-empty-card"><p class="ta-notifs-empty-title">Notifications are off</p><p class="ta-notifs-empty-copy">Enable alerts to start scanning trade ads.</p></div>`
         : matches.length > 0
         ? matches.map(trade_ad_notif_card_html).join("")
-        : `<div class="ta-notifs-empty-card"><p class="ta-notifs-empty-title">Nothing yet</p><p class="ta-notifs-empty-copy">Shows ads that want one of your items and pass your ${escape_html(trade_ad_notif_threshold_label(state))} profit filter. Multi-item wants and Any/Adds tags are skipped.</p></div>`;
+        : `<div class="ta-notifs-empty-card"><p class="ta-notifs-empty-title">Nothing yet</p><p class="ta-notifs-empty-copy">Shows ads that want one of your items and pass your ${escape_html(trade_ad_notif_threshold_label(state))} profit filter. ${state?.includeAddsAds === true ? "Multi-item wants and the Any tag are skipped." : "Multi-item wants and Any/Adds tags are skipped."}</p></div>`;
     root.__taNotifRenderedCount = matches.length;
     root.innerHTML = `
       <div class="ta-notif-panel">
@@ -1661,6 +1868,7 @@
     trade_ad_notif_start_countdown(root, state);
     globalThis.__taNotifLastState = state;
     void trade_ad_notif_resolve_thumbs(root);
+    if (globalThis.__nte_import_hint === "alerts") root.querySelector("#ta-notif-settings-btn")?.click();
     if (enabled) {
       trade_ad_notif_prefetch_watch_items();
       if (state.feedExhausted !== true) {
@@ -1694,6 +1902,21 @@
       if (list && !mount.querySelector("#ta-notif-status")) {
         trade_ad_notif_render_shell(mount, state);
         return;
+      }
+      if (list && Number(state?.hideAdTier) > 0) {
+        let live = new Set((state.matches || []).map((row) => String(row?.adId)));
+        let removed = 0;
+        for (let card of list.querySelectorAll(".ta-notif-card")) {
+          if (live.has(String(card.dataset.adId || ""))) continue;
+          card.remove();
+          removed += 1;
+        }
+        mount.__taNotifRenderedCount = list.querySelectorAll(".ta-notif-card").length;
+        // The last card went: show the empty state instead of a blank list.
+        if (removed && !mount.__taNotifRenderedCount) {
+          trade_ad_notif_render_shell(mount, state);
+          return;
+        }
       }
       if (list) {
         let prev_rendered = Number(mount.__taNotifRenderedCount) || 0;
