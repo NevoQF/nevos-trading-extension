@@ -38,6 +38,7 @@ const NteWrappedRecap = (() => {
       el("div", "w-actions", [share, play]),
       reading_note(stats),
       snapshot.list_capped ? el("p", "w-recap-reading", `Roblox's list was cut off, so this covers your newest ${full(stats.count)} trades of the year.`) : null,
+      stats.by_rap ? el("p", "w-recap-reading", NteWrappedSlides.RAP_NOTE) : null,
     ]);
     let node = el("section", "w-box w-box-hero is-span-12", el("div", "w-box-core", [copy, card.node]));
     node.dataset.tile = "hero";
@@ -89,7 +90,7 @@ const NteWrappedRecap = (() => {
     plays.set("record", chart.play);
     let title = [el("b", "is-win", `${full(wins)} W`), " · ", el("b", "is-loss", `${full(losses)} L`), " · ", el("b", `is-${tone_of(stats.value.net)}`, signed(stats.value.net))];
     let notes = [even ? `${full(even)} even` : "", unknown ? `${full(unknown)} not priced` : ""].filter(Boolean).join(", ");
-    return tile("record", 12, "Wins and losses at today's values", title, [
+    return tile("record", 12, `Wins and losses ${D.at_values(stats)}`, title, [
       chart.node,
       el("p", "w-caption", `One bar per trade on the day it was sent: wins rise, losses hang below. Point at a bar to see the trade.${notes ? ` Also ${notes}.` : ""}`),
     ]);

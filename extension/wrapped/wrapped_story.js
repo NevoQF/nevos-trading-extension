@@ -245,7 +245,10 @@ const NteWrappedStory = (() => {
       if (was.held) return set_pause("hold", false);
       if (event.type !== "pointerup") return;
       let box = host.getBoundingClientRect();
-      go((event.clientX - box.left) / box.width < BACK_ZONE ? -1 : 1);
+      let direction = (event.clientX - box.left) / box.width < BACK_ZONE ? -1 : 1;
+      // A slide can keep a forward tap for itself (the item quiz points at its choices first).
+      if (direction > 0 && current?.on_tap?.(event)) return;
+      go(direction);
     }
 
     function on_key(event) {

@@ -1,7 +1,8 @@
 const mass_send_owners_api_url =
   "https://nevos-extension.com/api/mass-send/owners";
 const mass_send_send_url = "https://trades.roblox.com/v2/trades/send";
-const mass_send_delay_ms = 3000;
+// Time between trades the user can pick, in seconds. Each wait varies up to 15% either way.
+const ms_gap_choices = [3, 15, 30, 60, 120];
 const mass_send_rate_limit_wait_ms = 61000;
 const mass_send_rate_unlocked_key = "mass_send_rate_unlocked";
 const ms_totp_secret_key = "roblox_totp_secret_b32";
@@ -27,6 +28,12 @@ let ms_state = {
   wait_until: 0,
   status: "",
   prompt: null,
+  // When the next trade goes out (the wait between trades).
+  next_at: 0,
+  skip_reasons: {},
+  // A test run checks who would get the trade and sends nothing; preview lists them.
+  test: false,
+  preview: [],
 };
 let ms_abort = false;
 // Bumped on every run start and stop so a stale loop can never keep sending.
@@ -62,6 +69,10 @@ function ms_default_state() {
     wait_until: 0,
     status: "",
     prompt: null,
+    next_at: 0,
+    skip_reasons: {},
+    test: false,
+    preview: [],
   };
 }
 
@@ -1131,6 +1142,73 @@ function ms_filter_avoid_recent_recipients(candidates, history, days) {
   }
   if (!blocked.size) return candidates;
   return candidates.filter((row) => !blocked.has(Number(row?.user_id) || 0));
+}
+
+// People who couldn't get a trade are skipped for a week: "<user id>" when they can't trade with us,
+// "<user id>:<asset id>" when they no longer have an item we asked for.
+const mass_send_couldnt_key = "mass_send_couldnt_send";
+const ms_couldnt_ms = 7 * 86400000;
+// A skipped person costs a few quick requests; this pause keeps a run of skips gentle on Roblox.
+const ms_skip_pause_ms = 600;
+
+async function ms_load_couldnt() {
+  let raw = typeof get_local_value === "function" ? await get_local_value(mass_send_couldnt_key) : null;
+  let cutoff = Date.now() - ms_couldnt_ms;
+  return Object.fromEntries(Object.entries(raw && typeof raw === "object" ? raw : {}).filter(([, at]) => Number(at) >= cutoff));
+}
+
+async function ms_remember_couldnt(keys) {
+  if (typeof set_local_value !== "function" || !keys.length) return;
+  let list = await ms_load_couldnt();
+  for (let key of keys) list[key] = Date.now();
+  await set_local_value(mass_send_couldnt_key, list);
+}
+
+function ms_filter_couldnt(candidates, couldnt, asset_ids) {
+  return candidates.filter((row) => {
+    let uid = Number(row?.user_id) || 0;
+    return !couldnt[uid] && !asset_ids.some((id) => couldnt[`${uid}:${id}`]);
+  });
+}
+
+// Roblox answers { canTrade, status }, e.g. CanTrade or ReceiverCannotTrade. An error or a 429 gives null,
+// and the send itself finds out.
+async function ms_can_trade_with(user_id) {
+  try {
+    let resp = await fetch_with_timeout(`https://trades.roblox.com/v1/users/${user_id}/can-trade-with`, { credentials: "include" });
+    let data = resp.ok ? await resp.json() : null;
+    return typeof data?.canTrade === "boolean" ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+function ms_sender_cannot_trade_error(status) {
+  return `Roblox won't let your account trade with these people (${status}). Check that your account can trade, and that Roblox Settings → Privacy lets everyone trade with you.`;
+}
+
+// Owner lists lag behind real trades. Roblox's inventory says quickly whether they still have an item;
+// only a clear "fewer copies than asked for" counts, anything else leaves it to the full check.
+async function ms_lacks_asset(user_id, asset_id, need, item_data) {
+  if (item_data?.bundleIds?.[String(asset_id)]) return false;
+  try {
+    let resp = await fetch_with_timeout(`https://inventory.roblox.com/v1/users/${user_id}/items/Asset/${asset_id}?limit=10`, { credentials: "include" });
+    let data = resp.ok ? await resp.json() : null;
+    return Array.isArray(data?.data) && data.data.length < need;
+  } catch {
+    return false;
+  }
+}
+
+// Reasons: cant_trade (their settings or account), gone (they no longer have an item), no_copy (no free copy).
+function ms_skip(state, reason) {
+  state.skipped++;
+  state.skip_reasons = { ...state.skip_reasons, [reason]: (state.skip_reasons?.[reason] || 0) + 1 };
+}
+
+function ms_gap_ms(seconds) {
+  let s = ms_gap_choices.includes(Number(seconds)) ? Number(seconds) : ms_gap_choices[0];
+  return Math.round(s * 1000 * (0.85 + Math.random() * 0.3));
 }
 
 async function ms_record_recent_send(entry) {
@@ -2315,6 +2393,8 @@ async function ms_run(config) {
   if (ms_state.running) return;
   let run_id = ++ms_run_seq;
   let is_stale = () => run_id !== ms_run_seq;
+  let test = config?.test === true;
+  let run_at = Date.now();
   ms_abort = false;
   ms_2fa_timeout_error = "";
   ms_session_secret = null;
@@ -2322,7 +2402,8 @@ async function ms_run(config) {
     ...ms_default_state(),
     running: true,
     phase: "preparing",
-    status: "Preparing…",
+    status: test ? "Preparing a test run…" : "Preparing…",
+    test,
   };
   // This run's own state object: a stopped run's late success must not count in a newer run.
   let run_state = ms_state;
@@ -2333,12 +2414,13 @@ async function ms_run(config) {
     let request_assets = ms_normalize_asset_ids(config?.request_slots);
     let hours = ms_clamp_hours(config?.online_hours);
     let max_trades = ms_clamp_max_trades(config?.max_trades);
-    let limit = await ms_get_trade_daily_limit();
+    // A test run sends nothing, so the daily limit doesn't cap it.
+    let limit = test ? null : await ms_get_trade_daily_limit();
     let remaining = Math.max(0, Number(limit?.remaining) || 0);
     // Our count is an estimate (open trades sent in 24h plus our own sends), and users saw
     // "0 left" while Roblox still took their trades. At 0, the first send asks Roblox instead.
     let limit_unsure = remaining <= 0;
-    if (!limit_unsure && max_trades > remaining) max_trades = remaining;
+    if (!test && !limit_unsure && max_trades > remaining) max_trades = remaining;
     let offer_robux = ms_clamp_robux(config?.offer_robux);
     let request_robux = ms_clamp_robux(config?.request_robux);
     let max_owned_days = ms_clamp_max_owned_days(config?.max_owned_days);
@@ -2368,7 +2450,7 @@ async function ms_run(config) {
     let self_id = Number(me?.id) || 0;
     if (!(self_id > 0)) throw new Error("Sign in to Roblox first.");
     // Stop before any send when Roblox will ask for a 2FA method the extension can't answer.
-    let unsupported_2fa = await ms_unsupported_2fa_reason(self_id);
+    let unsupported_2fa = test ? "" : await ms_unsupported_2fa_reason(self_id);
     if (unsupported_2fa) throw new Error(unsupported_2fa);
 
     ms_state.phase = "resolving_offer";
@@ -2448,6 +2530,8 @@ async function ms_run(config) {
       );
       note_pool(`not sent to in ${avoid_days} days`, candidates);
     }
+    candidates = ms_filter_couldnt(candidates, await ms_load_couldnt(), request_assets);
+    note_pool("not skipped this week", candidates);
 
     // Keep the full filtered pool. We'll stop once we successfully send
     // `max_trades` (privacy / failed recipients just consume extras).
@@ -2462,12 +2546,14 @@ async function ms_run(config) {
           : "No owners found for the items you asked for.",
       );
 
-    let csrf = await ms_get_csrf();
-    if (!csrf) throw new Error("Could not get Roblox CSRF token.");
+    let csrf = test ? "" : await ms_get_csrf();
+    if (!test && !csrf) throw new Error("Could not get Roblox CSRF token.");
 
     ms_state.phase = "sending";
     let used_offer_ids = new Set();
     let consecutive_failures = 0;
+    let request_counts = new Map();
+    for (let id of request_assets) request_counts.set(id, (request_counts.get(id) || 0) + 1);
     for (let i = 0; i < candidates.length; i++) {
       if (is_stale()) return;
       if (ms_abort) {
@@ -2487,10 +2573,11 @@ async function ms_run(config) {
           break;
         }
         if (!next_offer?.ok) {
+          let so_far = test ? `Test run: ${ms_state.sent} would get it.` : `Sent ${ms_state.sent}.`;
           throw new Error(
             next_offer?.error
-              ? `Sent ${ms_state.sent}. ${next_offer.error}`
-              : `Sent ${ms_state.sent}. No more free copies of your offer items.`,
+              ? `${so_far} ${next_offer.error}`
+              : `${so_far} No more free copies of your offer items.`,
           );
         }
         offer_instances = ms_copy_instance_ids(next_offer.instances);
@@ -2498,8 +2585,31 @@ async function ms_run(config) {
 
       let target = candidates[i];
       let recipient_id = target.user_id;
-      ms_state.status = `Sending ${ms_state.sent + 1}/${target_sends}…`;
+      ms_state.status = `${test ? "Checking" : "Sending"} ${ms_state.sent + 1}/${target_sends}…`;
       ms_state.remaining = Math.max(0, target_sends - ms_state.sent);
+
+      // Before paging through their items: can they get a trade at all, and do they still have the items?
+      let can = await ms_can_trade_with(recipient_id);
+      if (is_stale()) return;
+      if (can && !can.canTrade) {
+        // An answer about our own side (settings or account) would turn down every trade.
+        if (/^sender/i.test(String(can.status || ""))) throw new Error(ms_sender_cannot_trade_error(can.status));
+        ms_skip(ms_state, "cant_trade");
+        if (!test) await ms_remember_couldnt([String(recipient_id)]);
+        await ms_sleep(ms_skip_pause_ms);
+        continue;
+      }
+      let gone = [];
+      for (let [asset_id, need] of request_counts) {
+        if (await ms_lacks_asset(recipient_id, asset_id, need, item_data)) gone.push(`${recipient_id}:${asset_id}`);
+      }
+      if (is_stale()) return;
+      if (gone.length) {
+        ms_skip(ms_state, "gone");
+        if (!test) await ms_remember_couldnt(gone);
+        await ms_sleep(ms_skip_pause_ms);
+        continue;
+      }
 
       let their_instances_result = await ms_resolve_instances_for_user(
         recipient_id,
@@ -2512,18 +2622,28 @@ async function ms_run(config) {
         break;
       }
       if (!their_instances_result?.ok) {
-        ms_state.skipped++;
+        ms_skip(ms_state, "no_copy");
         continue;
       }
       let their_instances = ms_copy_instance_ids(
         their_instances_result.instances,
       );
       if (!ms_instances_match_assets(request_assets, their_instances)) {
-        ms_state.skipped++;
+        ms_skip(ms_state, "no_copy");
         continue;
       }
       if (!ms_instances_match_assets(offer_assets, offer_instances)) {
         throw new Error("Offer items changed while sending. Stopped to avoid a bad trade.");
+      }
+      if (test) {
+        // Counts for the test and uses up offer copies the way a real send would.
+        run_state.sent++;
+        for (let id of offer_instances) used_offer_ids.add(String(id));
+        let name = await ms_fetch_username(recipient_id);
+        if (is_stale()) return;
+        ms_state.preview = [...ms_state.preview, { user_id: recipient_id, name: name || `User ${recipient_id}` }];
+        ms_state.remaining = Math.max(0, target_sends - ms_state.sent);
+        continue;
       }
 
       let send_promise = ms_send_trade_with_rate_limit(
@@ -2572,6 +2692,7 @@ async function ms_run(config) {
           try {
             await ms_record_trade_daily_limit_send(trade_id);
           } catch {}
+          await ms_record_run_trade(run_at, self_id, trade_id).catch(() => {});
         }
         let name = await ms_fetch_username(recipient_id);
         await ms_record_recent_send({
@@ -2592,7 +2713,9 @@ async function ms_run(config) {
       } else {
         let roblox_msg = ms_trade_error_message(result.data);
         if (ms_is_skip_recipient_error(roblox_msg)) {
-          ms_state.skipped++;
+          ms_skip(ms_state, "cant_trade");
+          // "Invalid challenge id" is a 2-step hiccup, not something about them.
+          if (!/challenge/i.test(roblox_msg)) await ms_remember_couldnt([String(recipient_id)]);
           continue;
         }
         ms_state.failed++;
@@ -2612,7 +2735,10 @@ async function ms_run(config) {
 
       if (ms_state.sent >= target_sends) break;
       if (i < candidates.length - 1 && !ms_abort) {
-        await ms_sleep(mass_send_delay_ms);
+        let gap = ms_gap_ms(config?.gap_seconds);
+        ms_state.next_at = Date.now() + gap;
+        await ms_sleep(gap);
+        ms_state.next_at = 0;
       }
     }
 
@@ -2636,9 +2762,176 @@ async function ms_run(config) {
   ms_state.running = false;
   ms_stop_keep_alive();
   ms_state.wait_until = 0;
+  ms_state.next_at = 0;
   ms_state.remaining = 0;
   ms_finish_2fa_wait(null);
 }
+
+// Each run's trade ids (per Roblox account), for its results and for cancelling trades nobody answered.
+const mass_send_runs_key = "mass_send_runs";
+const mass_send_cancelled_key = "mass_send_cancelled";
+const ms_runs_keep_ms = 14 * 86400000;
+const ms_runs_max = 20;
+const ms_cancel_alarm = "nte_mass_send_cancel";
+const ms_cancel_choices = [0, 1, 2, 3];
+// Results stay this long before Roblox's trade lists are read again (the settings window redraws often).
+const ms_results_fresh_ms = 60000;
+let ms_results_cache = null;
+
+async function ms_load_runs() {
+  let raw = typeof get_local_value === "function" ? await get_local_value(mass_send_runs_key) : null;
+  let cutoff = Date.now() - ms_runs_keep_ms;
+  return (Array.isArray(raw) ? raw : []).filter((run) => Number(run?.at) >= cutoff && Array.isArray(run?.ids));
+}
+
+async function ms_record_run_trade(run_at, user_id, trade_id) {
+  if (typeof set_local_value !== "function") return;
+  let runs = await ms_load_runs();
+  let run = runs.find((row) => row.at === run_at && row.user_id === user_id);
+  if (!run) runs.unshift((run = { at: run_at, user_id, ids: [] }));
+  run.ids.push(String(trade_id));
+  await set_local_value(mass_send_runs_key, runs.slice(0, ms_runs_max));
+  ms_results_cache = null;
+}
+
+async function ms_load_cancelled() {
+  let raw = typeof get_local_value === "function" ? await get_local_value(mass_send_cancelled_key) : null;
+  let cutoff = Date.now() - ms_runs_keep_ms;
+  return Object.fromEntries(Object.entries(raw && typeof raw === "object" ? raw : {}).filter(([, at]) => Number(at) >= cutoff));
+}
+
+async function ms_signed_in_id() {
+  let me = typeof get_authenticated_user_cached === "function" ? await get_authenticated_user_cached().catch(() => null) : null;
+  return Number(me?.id) || 0;
+}
+
+// Roblox lists trades newest first, each with a status: Open, Completed, Declined, Countered or Expired.
+// Reads each list back to `since`; returns trade id -> { status, created }.
+async function ms_trade_statuses(ids, since, kinds = ["outbound", "completed", "inactive"]) {
+  let found = new Map();
+  for (let kind of kinds) {
+    let cursor = "";
+    for (let page = 0; page < 10 && found.size < ids.size; page++) {
+      let url = `https://trades.roblox.com/v1/trades/${kind}?limit=100&sortOrder=Desc${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
+      let resp = await fetch_with_timeout(url, { credentials: "include" });
+      if (!resp.ok) throw new Error(`Roblox didn't list your ${kind} trades (${resp.status}).`);
+      let json = await resp.json();
+      let rows = Array.isArray(json?.data) ? json.data : [];
+      for (let row of rows) {
+        let id = String(row?.id ?? "");
+        if (ids.has(id)) found.set(id, { status: String(row.status || ""), created: Date.parse(row.created) || 0 });
+      }
+      cursor = json?.nextPageCursor || "";
+      if (!cursor || (Date.parse(rows.at(-1)?.created) || 0) < since - 120000) break;
+    }
+  }
+  return found;
+}
+
+// The newest run from the signed-in account: how many it sent and what became of them.
+async function ms_last_run_results(force) {
+  let me = await ms_signed_in_id();
+  let run = (await ms_load_runs()).find((row) => row.user_id === me);
+  if (!run) return { ok: true, run: null };
+  let cached = ms_results_cache;
+  if (!force && cached?.at === run.at && cached.count === run.ids.length && Date.now() - cached.read_at < ms_results_fresh_ms) return cached.data;
+  let ids = new Set(run.ids);
+  let statuses = await ms_trade_statuses(ids, run.at);
+  let cancelled = await ms_load_cancelled();
+  let counts = { waiting: 0, accepted: 0, countered: 0, declined: 0, expired: 0, cancelled: 0 };
+  for (let id of ids) {
+    let status = statuses.get(id)?.status;
+    if (status === "Open") counts.waiting++;
+    else if (status === "Completed") counts.accepted++;
+    else if (status === "Countered") counts.countered++;
+    // Roblox lists a trade we cancelled as declined.
+    else if (cancelled[id]) counts.cancelled++;
+    else if (status === "Declined") counts.declined++;
+    else if (status === "Expired") counts.expired++;
+  }
+  let data = { ok: true, run: { at: run.at, sent: ids.size, ...counts } };
+  ms_results_cache = { at: run.at, count: run.ids.length, read_at: Date.now(), data };
+  return data;
+}
+
+async function ms_decline_trade(trade_id, csrf) {
+  let post = (token) =>
+    fetch_with_timeout(`https://trades.roblox.com/v1/trades/${trade_id}/decline`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "x-csrf-token": token },
+    });
+  let resp = await post(csrf);
+  let fresh = resp.status === 403 ? resp.headers.get("x-csrf-token") : "";
+  if (fresh) resp = await post((csrf = fresh));
+  for (let tries = 1; resp.status === 429 && tries <= 3; tries++) {
+    await new Promise((resolve) => setTimeout(resolve, 5000 * tries));
+    resp = await post(csrf);
+  }
+  return { ok: resp.ok, csrf };
+}
+
+// Cancels this account's mass-sent trades from these runs that are still open and at least min_age_ms old.
+async function ms_cancel_open_trades(runs, min_age_ms) {
+  let me = await ms_signed_in_id();
+  let mine = runs.filter((row) => me > 0 && row.user_id === me);
+  let ids = new Set(mine.flatMap((row) => row.ids));
+  if (!ids.size) return { ok: true, cancelled: 0, failed: 0 };
+  let open = await ms_trade_statuses(ids, Math.min(...mine.map((row) => row.at)), ["outbound"]);
+  let cutoff = Date.now() - min_age_ms;
+  // An unreadable created time never counts as old enough.
+  let due = [...open]
+    .filter(([, row]) => row.status === "Open" && (!min_age_ms || (row.created > 0 && row.created <= cutoff)))
+    .map(([id]) => id);
+  let csrf = due.length ? await ms_get_csrf() : "";
+  let cancelled = 0;
+  let failed = 0;
+  for (let id of due) {
+    let res = await ms_decline_trade(id, csrf).catch(() => ({ ok: false, csrf }));
+    csrf = res.csrf || csrf;
+    if (res.ok) {
+      cancelled++;
+      await set_local_value(mass_send_cancelled_key, { ...(await ms_load_cancelled()), [id]: Date.now() });
+      // Like every other decline here: no "Trade declined" notification for a trade we cancelled.
+      if (typeof mark_self_declined_trade === "function") await mark_self_declined_trade(id).catch(() => {});
+    } else failed++;
+    await new Promise((resolve) => setTimeout(resolve, 800));
+  }
+  ms_results_cache = null;
+  return { ok: true, cancelled, failed };
+}
+
+// Reads storage itself: on Firefox this file runs before background.js and its helpers.
+function ms_cancel_days() {
+  return new Promise((resolve) => {
+    chrome.storage.local.get(["mass_send_config"], (result) => {
+      let days = Math.floor(Number(result?.mass_send_config?.cancel_after_days));
+      resolve(ms_cancel_choices.includes(days) ? days : 0);
+    });
+  });
+}
+
+// While "Unanswered trades" is set, an alarm checks every 30 minutes, also with Roblox closed.
+async function ms_sync_cancel_alarm() {
+  try {
+    if (!((await ms_cancel_days()) > 0)) return void (await chrome.alarms.clear(ms_cancel_alarm));
+    // Creating it again on every wake would push its next check back.
+    if (!(await chrome.alarms.get(ms_cancel_alarm))) await chrome.alarms.create(ms_cancel_alarm, { delayInMinutes: 1, periodInMinutes: 30 });
+  } catch {}
+}
+
+async function ms_auto_cancel() {
+  let days = await ms_cancel_days();
+  if (!days) return ms_sync_cancel_alarm();
+  // A run in progress has its own Roblox requests going; the next check picks these up.
+  if (ms_state.running) return;
+  await ms_cancel_open_trades(await ms_load_runs(), days * 86400000).catch(() => {});
+}
+
+chrome.alarms?.onAlarm.addListener((alarm) => {
+  if (alarm.name === ms_cancel_alarm) void ms_auto_cancel();
+});
+void ms_sync_cancel_alarm();
 
 function mass_send_handle_message(message, respond) {
   if (!message || typeof message !== "object") return false;
@@ -2743,6 +3036,31 @@ function mass_send_handle_message(message, respond) {
       let state = Number(me?.id) > 0 ? await ms_two_step_state(Number(me.id)) : "unknown";
       respond({ ok: true, state, message: ms_two_step_message(state, false), blocks: state === "security_key" || state === "email" });
     })();
+    return true;
+  }
+  if (message.type === "ms_results") {
+    ms_last_run_results(message.force === true).then(respond, (err) => respond({ ok: false, error: err?.message || String(err) }));
+    return true;
+  }
+  // The trades still waiting from the run the Last run card shows (by its start time), cancelled now.
+  if (message.type === "ms_cancel_waiting") {
+    (async () => {
+      let me = await ms_signed_in_id();
+      let run = (await ms_load_runs()).find((row) => row.at === Number(message.at) && row.user_id === me);
+      return ms_cancel_open_trades(run ? [run] : [], 0);
+    })().then(respond, (err) => respond({ ok: false, error: err?.message || String(err) }));
+    return true;
+  }
+  // "Forget": Skip recent and this week's can't-send list start over.
+  if (message.type === "ms_forget_sent") {
+    Promise.all([set_local_value(mass_send_history_key, []), set_local_value(mass_send_couldnt_key, {})]).then(
+      () => respond({ ok: true }),
+      () => respond({ ok: false }),
+    );
+    return true;
+  }
+  if (message.type === "ms_sync_cancel") {
+    ms_sync_cancel_alarm().then(() => respond({ ok: true }));
     return true;
   }
   if (message.type === "ms_recent") {

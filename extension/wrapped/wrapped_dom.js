@@ -21,6 +21,8 @@ const NteWrappedDom = (() => {
   const signed_percent = (share) => `${share > 0 ? "+" : share < 0 ? "−" : ""}${Math.round(Math.abs(share) * 100)}%`;
   const plural = (n, word) => `${full(n)} ${word}${n === 1 ? "" : "s"}`;
   const people = (n) => `${full(n)} ${n === 1 ? "person" : "people"}`;
+  // How the year's items are priced: today's Rolimons values, or their RAP while those haven't loaded.
+  const at_values = (stats) => (stats?.by_rap ? "at RAP" : "at today's values");
   const reduced_motion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
   function el(tag, class_name, content) {
@@ -191,6 +193,7 @@ const NteWrappedDom = (() => {
     signed_percent,
     plural,
     people,
+    at_values,
     reduced_motion,
     el,
     svg_el,
