@@ -176,13 +176,17 @@ const NteWrappedShare = (() => {
     render();
   }
 
-  // While trades are still being read, the numbers that come from them are not final yet; the sheet says
-  // so and draws the picture again when the read is done.
+  // While trades are still being read, or the item values haven't loaded, the numbers are not final yet;
+  // the sheet says so and draws the picture again when they are.
   function paint_note(snapshot) {
     let { done, total } = snapshot.stats.read;
-    let partial = done < total && subject_group() !== "compare";
-    sheet.note.hidden = !partial;
-    if (partial) sheet.note.textContent = `Still reading your trades: ${done.toLocaleString("en-US")} of ${total.toLocaleString("en-US")}. Some numbers will change; the picture updates itself when it's done.`;
+    let notes = [];
+    if (subject_group() !== "compare") {
+      if (done < total) notes.push(`Still reading your trades: ${done.toLocaleString("en-US")} of ${total.toLocaleString("en-US")}. Some numbers will change; the picture updates itself when it's done.`);
+      if (snapshot.stats.by_rap) notes.push(`${NteWrappedSlides.RAP_NOTE} The picture updates itself when they load.`);
+    }
+    sheet.note.hidden = !notes.length;
+    if (notes.length) sheet.note.textContent = notes.join(" ");
   }
 
   // The picture for the subject and shape picked, or null when there is nothing to draw yet.

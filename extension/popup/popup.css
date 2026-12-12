@@ -11138,6 +11138,168 @@ body:not(.theme-retro) .ta-option-row .ta-switch input:checked + .ta-switch-knob
   color: #f87171;
 }
 
+/* Test run sits next to Start and hides while a run is going. */
+.ms-run-card .ms-actions {
+  gap: 8px;
+}
+
+.ms-action-test {
+  flex: none;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.ms-action-test:hover {
+  color: var(--text-primary);
+  border-color: color-mix(in srgb, var(--accent, #5b8def) 45%, var(--border));
+}
+
+.ms-action-test[hidden] {
+  display: none;
+}
+
+.ms-config-row-control select {
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ms-config-row .ms-forget {
+  min-height: 28px;
+}
+
+.ms-preview {
+  margin-top: 10px;
+}
+
+.ms-preview[hidden] {
+  display: none;
+}
+
+.ms-preview-title {
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.ms-preview-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  max-height: 132px;
+  overflow-y: auto;
+}
+
+.ms-preview-name {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.ms-preview-name:hover {
+  color: var(--text-primary);
+}
+
+/* Last run: what became of the trades it sent. */
+.ms-results {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ms-results[hidden] {
+  display: none;
+}
+
+.ms-results-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ms-results-title {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.ms-results-when {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--text-muted);
+}
+
+.ms-results-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ms-result {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--text-secondary);
+}
+
+.ms-result b {
+  color: var(--text-primary);
+}
+
+.ms-result.is-win {
+  border-color: color-mix(in srgb, var(--success) 45%, var(--border));
+  background: var(--success-soft);
+}
+
+.ms-result.is-loss {
+  border-color: color-mix(in srgb, #e35d6a 45%, var(--border));
+  background: color-mix(in srgb, #e35d6a 10%, transparent);
+}
+
+.ms-result.is-wait {
+  border-color: color-mix(in srgb, #d4a017 45%, var(--border));
+  background: color-mix(in srgb, #d4a017 10%, transparent);
+}
+
+.ms-results-cancel {
+  align-self: flex-start;
+}
+
+.ms-results-note {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.ms-results-note[hidden] {
+  display: none;
+}
+
 /* Trade Ad Posting: Rolimons | RoUtility switch. */
 .ta-site-bar {
   display: inline-flex;

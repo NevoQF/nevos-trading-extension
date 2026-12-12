@@ -7832,6 +7832,25 @@ function ms_send(type, extra) {
   });
 }
 
+// Time between trades (seconds) and when unanswered mass-sent trades are cancelled (days), with their labels.
+const ms_gap_options = [
+  [3, "A few seconds"],
+  [15, "15 seconds"],
+  [30, "30 seconds"],
+  [60, "1 minute"],
+  [120, "2 minutes"],
+];
+const ms_cancel_options = [
+  [0, "Keep them"],
+  [1, "Cancel after 1 day"],
+  [2, "Cancel after 2 days"],
+  [3, "Cancel after 3 days"],
+];
+
+function ms_options_html(options, value) {
+  return options.map(([v, label]) => `<option value="${v}"${v === Number(value) ? " selected" : ""}>${escape_html(label)}</option>`).join("");
+}
+
 function ms_default_config() {
   return {
     offer_slots: [null, null, null, null],
@@ -7845,6 +7864,8 @@ function ms_default_config() {
     avoid_recent_days: 2,
     max_owned_days: 0,
     skip_richest: 0,
+    gap_seconds: 3,
+    cancel_after_days: 0,
     blocked_users: [],
     config_open: false,
     blocklist_open: false,
@@ -8157,6 +8178,10 @@ function ms_normalize_config(raw) {
       cfg.max_owned_days != null ? cfg.max_owned_days : base.max_owned_days,
     ),
     skip_richest: ms_clamp_skip_richest(cfg.skip_richest),
+    gap_seconds: ms_gap_options.some(([s]) => s === Number(cfg.gap_seconds)) ? Number(cfg.gap_seconds) : base.gap_seconds,
+    cancel_after_days: ms_cancel_options.some(([d]) => d === Number(cfg.cancel_after_days))
+      ? Number(cfg.cancel_after_days)
+      : base.cancel_after_days,
     blocked_users: ms_normalize_blocked_users(
       cfg.blocked_users != null ? cfg.blocked_users : base.blocked_users,
     ),
@@ -8404,6 +8429,8 @@ function ms_config_summary(cfg) {
   if (owned > 0) parts.push(`own ≤${owned}d`);
   let richest = ms_clamp_skip_richest(cfg?.skip_richest);
   if (richest > 0) parts.push(`skip top ${richest}`);
+  let gap = Number(cfg?.gap_seconds);
+  if (gap > 3) parts.push(gap < 60 ? `${gap}s apart` : `${gap / 60}m apart`);
   if (blocked > 0) parts.push(`${blocked} blocked`);
   return parts.join(" · ");
 }
@@ -8416,6 +8443,15 @@ function ms_field_help_html(aria, tip) {
 }
 
 const ms_cancelled_by_user_error = "Cancelled by user";
+const ms_skip_labels = { cant_trade: "can't trade", gone: "no longer have it", no_copy: "no free copy" };
+
+function ms_skip_reasons_text(progress) {
+  let reasons = progress?.skip_reasons || {};
+  let parts = Object.entries(ms_skip_labels)
+    .filter(([key]) => reasons[key] > 0)
+    .map(([key, label]) => `${reasons[key]} ${label}`);
+  return parts.length ? ` (${parts.join(", ")})` : "";
+}
 
 function ms_progress_text(progress) {
   if (!progress) return "Idle";
@@ -8433,6 +8469,8 @@ function ms_progress_text(progress) {
       ? Math.max(0, Math.ceil((progress.wait_until - Date.now()) / 1000))
       : 0;
     if (wait_sec > 0) return `Rate limited by Roblox. Waiting ${wait_sec}s`;
+    let next_sec = progress.next_at ? Math.ceil((progress.next_at - Date.now()) / 1000) : 0;
+    if (next_sec > 0) return `Sent ${progress.sent || 0} of ${progress.total || 0}. Next trade in ${next_sec}s`;
     return (
       status ||
       `Sending… ${progress.sent || 0} sent, ${progress.skipped || 0} skipped, ${progress.failed || 0} failed`
@@ -8440,7 +8478,7 @@ function ms_progress_text(progress) {
   }
   if (progress.error) {
     if (progress.error === ms_cancelled_by_user_error) {
-      return `Stopped. ${progress.sent || 0} sent`;
+      return progress.test ? `Test run stopped. ${progress.sent || 0} would get it` : `Stopped. ${progress.sent || 0} sent`;
     }
     let reason = /^stopped/i.test(progress.error)
       ? progress.error
@@ -8450,8 +8488,11 @@ function ms_progress_text(progress) {
     if (last_text && !reason.includes(last_text)) reason += ` (${last_text})`;
     return reason;
   }
+  if (progress.test && progress.phase === "done") {
+    return `Test run: ${progress.sent || 0} would get this trade, ${progress.skipped || 0} skipped${ms_skip_reasons_text(progress)}. Nothing was sent.`;
+  }
   if (progress.total > 0 || progress.sent > 0 || progress.failed > 0) {
-    return `Done — ${progress.sent || 0} sent, ${progress.skipped || 0} skipped, ${progress.failed || 0} failed`;
+    return `Done — ${progress.sent || 0} sent, ${progress.skipped || 0} skipped${ms_skip_reasons_text(progress)}, ${progress.failed || 0} failed`;
   }
   return progress.status || "Idle";
 }
@@ -8547,6 +8588,124 @@ function ms_update_progress_ui(root, progress) {
     if (label) label.textContent = running ? "Stop" : "Start";
   }
   ms_sync_2fa_box(root, progress);
+  let test_btn = root.querySelector("#ms-test");
+  if (test_btn) test_btn.hidden = running;
+  ms_paint_preview(root, progress);
+}
+
+// After a test run: who would get the trade.
+function ms_paint_preview(root, progress) {
+  let box = root.querySelector("#ms-preview");
+  if (!box) return;
+  let list = progress?.test && Array.isArray(progress.preview) ? progress.preview : [];
+  box.hidden = !list.length;
+  let key = `${list.length}:${!!progress?.running}`;
+  if (!list.length || box.dataset.key === key) return;
+  box.dataset.key = key;
+  box.innerHTML = `<div class="ms-preview-title">${progress.running ? "Would get it so far" : "Would get this trade"}</div>
+    <div class="ms-preview-list">${list
+      .map(
+        (row) =>
+          `<a class="ms-preview-name" href="https://www.roblox.com/users/${Number(row.user_id) || 0}/profile" data-open-new-tab="true" rel="noopener noreferrer">${escape_html(row.name || `User ${row.user_id}`)}</a>`,
+      )
+      .join("")}</div>`;
+  bind_popup_external_links();
+}
+
+function ms_confirm_cancel(count) {
+  return new Promise((resolve) => {
+    document.querySelector(".ms-confirm-overlay")?.remove();
+    let overlay = document.createElement("div");
+    overlay.className = "ms-confirm-overlay";
+    overlay.innerHTML = `
+      <div class="ms-confirm-card" role="dialog" aria-modal="true" aria-labelledby="ms-confirm-title">
+        <div class="ms-confirm-head">
+          <div class="ms-confirm-titles">
+            <div class="ms-confirm-title" id="ms-confirm-title">Cancel ${format_number(count)} waiting ${count === 1 ? "trade" : "trades"}?</div>
+            <div class="ms-confirm-sub">They're cancelled on Roblox right away. This can't be undone.</div>
+          </div>
+        </div>
+        <div class="ms-confirm-actions">
+          <button type="button" class="ms-confirm-btn">Keep them</button>
+          <button type="button" class="ms-confirm-btn is-primary">Cancel trades</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    let finish = (ok) => {
+      overlay.remove();
+      resolve(ok);
+    };
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) finish(false);
+    });
+    overlay.querySelector(".ms-confirm-btn:not(.is-primary)").addEventListener("click", () => finish(false));
+    overlay.querySelector(".ms-confirm-btn.is-primary").addEventListener("click", () => finish(true));
+  });
+}
+
+// The newest run, read from Roblox: accepted, countered, declined, expired, cancelled, still waiting.
+async function ms_paint_results(root, force) {
+  let box = root.querySelector("#ms-results");
+  if (!box) return;
+  let res = await ms_send("ms_results", { force: !!force });
+  if (!box.isConnected) return;
+  if (res?.ok === false) {
+    box.hidden = false;
+    box.innerHTML = `<div class="ms-results-note">Couldn't read your trades from Roblox to show the last run. Reopen the settings to try again.</div>`;
+    return;
+  }
+  let run = res?.run;
+  box.hidden = !run;
+  if (!run) return;
+  let chips = [
+    ["accepted", "is-win"],
+    ["countered", ""],
+    ["declined", "is-loss"],
+    ["expired", ""],
+    ["cancelled", ""],
+    ["waiting", "is-wait"],
+  ]
+    .filter(([key]) => run[key] > 0)
+    .map(([key, tone]) => `<span class="ms-result ${tone}"><b>${format_number(run[key])}</b> ${key}</span>`)
+    .join("");
+  box.innerHTML = `<div class="ms-results-head">
+      <span class="ms-results-title">Last run</span>
+      <span class="ms-results-when">${escape_html(format_relative_time(run.at))} · ${format_number(run.sent)} sent</span>
+    </div>
+    ${chips ? `<div class="ms-results-row">${chips}</div>` : ""}
+    ${run.waiting > 0 ? `<button type="button" class="ms-blocklist-io-btn ms-results-cancel" id="ms-cancel-waiting">Cancel ${format_number(run.waiting)} waiting</button>` : ""}
+    <div class="ms-results-note" id="ms-results-note" hidden></div>`;
+  box.querySelector("#ms-cancel-waiting")?.addEventListener("click", async (event) => {
+    let btn = event.currentTarget;
+    if (!(await ms_confirm_cancel(run.waiting))) return;
+    btn.disabled = true;
+    btn.textContent = "Cancelling…";
+    let out = await ms_send("ms_cancel_waiting", { at: run.at });
+    await ms_paint_results(root, true);
+    let note = root.querySelector("#ms-results-note");
+    if (!note) return;
+    note.hidden = false;
+    note.textContent = out?.ok
+      ? `Cancelled ${out.cancelled}.${out.failed ? ` ${out.failed} couldn't be cancelled.` : ""}`
+      : out?.error || "Couldn't cancel them. Try again.";
+  });
+}
+
+function ms_start_config(cfg, test = false) {
+  return {
+    offer_slots: cfg.offer_slots,
+    request_slots: cfg.request_slots,
+    offer_robux: cfg.offer_robux,
+    request_robux: cfg.request_robux,
+    online_hours: cfg.online_hours,
+    max_trades: cfg.max_trades,
+    avoid_recent_days: cfg.avoid_recent_days,
+    max_owned_days: cfg.max_owned_days,
+    skip_richest: cfg.skip_richest,
+    gap_seconds: cfg.gap_seconds,
+    blocked_users: cfg.blocked_users,
+    test,
+  };
 }
 
 const ms_max_null_polls = 10;
@@ -8573,6 +8732,8 @@ function ms_start_polling(root) {
     if (!progress.running) {
       clearInterval(ms_poll_timer);
       ms_poll_timer = null;
+      // Roblox lists a new trade a moment after it's sent.
+      if (!progress.test && progress.sent > 0) setTimeout(() => root.isConnected && void ms_paint_results(root, true), 2000);
     }
   }, 800);
 }
@@ -8928,6 +9089,40 @@ async function render_mass_send_panel(root) {
               <span class="ms-config-suffix">players</span>
             </span>
           </label>
+          <label class="ms-config-row">
+            <span class="ms-config-row-label">
+              Time between trades
+              ${ms_field_help_html(
+                "About time between trades",
+                "How long to wait after each trade before sending the next. Longer waits look less like a bot to Roblox. Each wait varies a little.",
+              )}
+            </span>
+            <span class="ms-config-row-control">
+              <select id="ms-gap">${ms_options_html(ms_gap_options, cfg.gap_seconds)}</select>
+            </span>
+          </label>
+          <label class="ms-config-row">
+            <span class="ms-config-row-label">
+              Unanswered trades
+              ${ms_field_help_html(
+                "About unanswered trades",
+                "Cancel mass-sent trades nobody answered once they're this old, so an old offer can't be accepted after values move. Checked every 30 minutes while your browser is open, even with Roblox closed.",
+              )}
+            </span>
+            <span class="ms-config-row-control">
+              <select id="ms-cancel-days">${ms_options_html(ms_cancel_options, cfg.cancel_after_days)}</select>
+            </span>
+          </label>
+          <div class="ms-config-row">
+            <span class="ms-config-row-label">
+              Who I've sent to
+              ${ms_field_help_html(
+                "About who I've sent to",
+                "Skip recent remembers who you mass-sent to, and people who couldn't get a trade (trading off, privacy, or they no longer have the item) are skipped for a week. Forget clears both, so you can send the same people a new offer.",
+              )}
+            </span>
+            <button type="button" class="ms-blocklist-io-btn ms-forget" id="ms-forget">Forget</button>
+          </div>
           <div class="ms-blocklist${cfg.blocklist_open ? " is-open" : ""}">
             <button type="button" class="ms-blocklist-toggle" id="ms-blocklist-toggle" aria-expanded="${cfg.blocklist_open ? "true" : "false"}" aria-controls="ms-blocklist-body">
               <span class="ms-blocklist-toggle-copy">
@@ -9000,9 +9195,12 @@ async function render_mass_send_panel(root) {
         <button type="button" class="ms-action-run" id="ms-run">
           <span class="ms-action-label">Start</span>
         </button>
+        <button type="button" class="ms-action-test" id="ms-test" title="See who would get this trade. Sends nothing.">Test run</button>
       </div>
       <div class="ta-status-line" id="ms-progress-line">${escape_html(ms_progress_text(progress))}</div>
+      <div class="ms-preview" id="ms-preview" hidden></div>
     </div>
+    <div class="ta-card ms-results" id="ms-results" hidden></div>
     <div class="ta-recent-posts ms-recent-posts">
       <button type="button" class="ta-recent-toggle" id="ms-recent-toggle" aria-expanded="false" aria-controls="ms-recent-list">
         <span>Recent sends</span>
@@ -9014,6 +9212,7 @@ async function render_mass_send_panel(root) {
 
   ms_update_progress_ui(root, progress);
   if (progress?.running) ms_start_polling(root);
+  void ms_paint_results(root, false);
   void trade_ads_fill_thumbnails(root);
   void ms_fill_user_avatars(root);
   void paint_ms_two_step_notice(root, run);
@@ -9332,6 +9531,23 @@ async function render_mass_send_panel(root) {
   root.querySelector("#ms-skip-richest")?.addEventListener("change", () => {
     void persist_filters();
   });
+  root.querySelector("#ms-gap")?.addEventListener("change", async (event) => {
+    cfg = await ms_save_config({ ...(await ms_load_config()), gap_seconds: Number(event.target.value) });
+    let summary_el = root.querySelector("#ms-config-summary");
+    if (summary_el) summary_el.textContent = ms_config_summary(cfg);
+  });
+  root.querySelector("#ms-cancel-days")?.addEventListener("change", async (event) => {
+    cfg = await ms_save_config({ ...(await ms_load_config()), cancel_after_days: Number(event.target.value) });
+    void ms_send("ms_sync_cancel");
+  });
+  root.querySelector("#ms-forget")?.addEventListener("click", async (event) => {
+    let btn = event.currentTarget;
+    let res = await ms_send("ms_forget_sent");
+    btn.textContent = res?.ok ? "Forgotten" : "Try again";
+    setTimeout(() => {
+      if (btn.isConnected) btn.textContent = "Forget";
+    }, 1600);
+  });
   root.querySelector("#ms-offer-robux")?.addEventListener("change", () => {
     void persist_robux();
   });
@@ -9647,20 +9863,7 @@ async function render_mass_send_panel(root) {
     }
     let confirmed = await ms_confirm_start(cfg, slot_metrics);
     if (!confirmed) return;
-    let start_res = await ms_send("ms_start", {
-      config: {
-        offer_slots: cfg.offer_slots,
-        request_slots: cfg.request_slots,
-        offer_robux: cfg.offer_robux,
-        request_robux: cfg.request_robux,
-        online_hours: cfg.online_hours,
-        max_trades: cfg.max_trades,
-        avoid_recent_days: cfg.avoid_recent_days,
-        max_owned_days: cfg.max_owned_days,
-        skip_richest: cfg.skip_richest,
-        blocked_users: cfg.blocked_users,
-      },
-    });
+    let start_res = await ms_send("ms_start", { config: ms_start_config(cfg) });
     if (!start_res || start_res.ok === false) {
       let line = root.querySelector("#ms-progress-line");
       if (line) {
@@ -9675,6 +9878,25 @@ async function render_mass_send_panel(root) {
     }
     let next = await ms_send("ms_progress");
     ms_update_progress_ui(root, next);
+    ms_start_polling(root);
+  });
+
+  // Same checks as a run, nothing sent: the list shows who would get the trade.
+  root.querySelector("#ms-test")?.addEventListener("click", async () => {
+    if ((await ms_send("ms_progress"))?.running) return;
+    await persist_filters();
+    let line = root.querySelector("#ms-progress-line");
+    let say = (text) => {
+      if (!line) return;
+      line.textContent = text;
+      line.classList.add("ta-err");
+    };
+    if (!cfg.offer_slots.some((x) => x != null) || !cfg.request_slots.some((x) => x != null)) {
+      return say("Add at least one offer and one request item.");
+    }
+    let res = await ms_send("ms_start", { config: ms_start_config(cfg, true) });
+    if (!res || res.ok === false) return say(res?.error || "Couldn't reach the extension. Try again.");
+    ms_update_progress_ui(root, await ms_send("ms_progress"));
     ms_start_polling(root);
   });
 }

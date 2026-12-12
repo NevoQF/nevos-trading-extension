@@ -45,10 +45,15 @@ const NteWrappedSlides = (() => {
     return { node, copy, art };
   }
 
-  // Slides built from trade details say so while some trades are still being read.
+  const RAP_NOTE = "Item values haven't loaded, so items count at their RAP.";
+
+  // Slides built from trade details say so while some trades are still being read, and while the item
+  // values are missing.
   function partial_note(stats) {
-    if (stats.read.done >= stats.read.total) return null;
-    return el("p", "w-partial", `From the ${full(stats.read.done)} of ${full(stats.read.total)} trades read so far. The rest is still loading.`);
+    let notes = [];
+    if (stats.read.done < stats.read.total) notes.push(`From the ${full(stats.read.done)} of ${full(stats.read.total)} trades read so far. The rest is still loading.`);
+    if (stats.by_rap) notes.push(RAP_NOTE);
+    return notes.length ? el("p", "w-partial", notes.join(" ")) : null;
   }
 
   function copy_rise(parts, delay = 0) {
@@ -271,17 +276,21 @@ const NteWrappedSlides = (() => {
   }
 
   // "Which item did you trade the most?" with the top item and the next ones down as choices, in an
-  // order that does not give the answer away. Answering (a click, or 1-3 on the keyboard) calls
-  // on_answer once.
+  // order that does not give the answer away. The choices are lettered so they don't read as a ranking.
+  // Answering (a click, or A-C or 1-3 on the keyboard) calls on_answer once.
   function item_quiz(choices, winner, on_answer) {
+    let hint = el("p", "w-quiz-hint", "Pick one to see the answer.");
     let verdict = el("p", "w-quiz-verdict");
     verdict.setAttribute("aria-live", "polite");
     let answered = false;
+    let nudged = false;
+    let letter = (i) => String.fromCharCode(65 + i);
     let buttons = choices.map((item, i) => {
-      let button = D.button("w-quiz-choice", [el("span", "w-quiz-key", String(i + 1)), el("span", "w-quiz-art", D.item_thumb(item)), el("span", "w-quiz-name", item.name || "Item")]);
+      let button = D.button("w-quiz-choice", [el("span", "w-quiz-key", letter(i)), el("span", "w-quiz-art", D.item_thumb(item)), el("span", "w-quiz-name", item.name || "Item")]);
       button.addEventListener("click", () => pick(i));
       return button;
     });
+    let list = el("ol", "w-quiz is-asking", buttons.map((button) => el("li", "", button)));
     function pick(i) {
       if (answered) return;
       answered = true;
@@ -295,17 +304,27 @@ const NteWrappedSlides = (() => {
         button.style.setProperty("--share", String(Math.round((choices[j].times / most) * 1000) / 1000));
         button.append(el("span", "w-quiz-count", `×${full(choices[j].times)}`));
       });
-      buttons[0].parentNode?.parentNode?.classList.add("is-answered");
+      list.classList.replace("is-asking", "is-answered");
+      hint.classList.add("is-done");
       verdict.textContent = right ? "You got it." : `Not quite. It was ${winner.name || "another item"}.`;
       on_answer(right);
     }
     return {
-      nodes: [el("h2", "w-big is-ask", "Which item did you trade the most?"), el("ol", "w-quiz", buttons.map((button) => el("li", "", button))), verdict],
+      nodes: [el("h2", "w-big is-ask", "Which item did you trade the most?"), hint, list, verdict],
       buttons,
       on_key(event) {
-        let n = Number(event.key);
-        if (answered || !(n >= 1 && n <= buttons.length)) return false;
-        pick(n - 1);
+        let i = buttons.findIndex((_, j) => event.key.toUpperCase() === letter(j) || event.key === String(j + 1));
+        if (answered || i < 0) return false;
+        pick(i);
+        return true;
+      },
+      // The first tap past the slide before an answer shakes the choices instead; the next one moves on.
+      nudge(pointer_type) {
+        if (answered || nudged) return false;
+        nudged = true;
+        hint.textContent = `Pick one first, or ${pointer_type === "mouse" ? "click" : "tap"} again to skip.`;
+        hint.classList.add("is-nudged");
+        list.classList.add("is-nudged");
         return true;
       },
     };
@@ -381,9 +400,10 @@ const NteWrappedSlides = (() => {
       node: parts.node,
       waits: quiz ? (go) => (start_clock = go) : null,
       on_key: (event) => quiz?.on_key(event) || false,
+      on_tap: (event) => quiz?.nudge(event.pointerType) || false,
       enter() {
         if (quiz) {
-          D.rise([head, ...quiz.nodes.slice(0, 1)]);
+          D.rise([head, ...quiz.nodes.slice(0, 2)]);
           D.rise(quiz.buttons, { delay: 250, step: 90, distance: 18 });
           D.fade(reel.node, { delay: 200 });
           return;
@@ -805,7 +825,7 @@ const NteWrappedSlides = (() => {
           em(`${full(losses)} ${losses === 1 ? "loss" : "losses"}`),
           ". ",
           em(signed(stats.value.net), tone_of(stats.value.net)),
-          " overall at today's values.",
+          ` overall ${D.at_values(stats)}.`,
           even ? ` ${full(even)} came out even.` : "",
         ]),
         partial_note(stats),
@@ -910,7 +930,7 @@ const NteWrappedSlides = (() => {
     let parts = slide(
       "outro",
       "split",
-      [eyebrow(`${ctx.year}, wrapped`), big("That's your year.", "name"), line("Share your card in Discord or anywhere else, or open the full recap for every number behind it."), actions],
+      [eyebrow(`${ctx.year}, wrapped`), big("That's your year.", "name"), line("Share your card in Discord or anywhere else, or open the full recap for every number behind it."), partial_note(snapshot.stats), actions],
       card.node,
     );
     return {
@@ -1013,7 +1033,7 @@ const NteWrappedSlides = (() => {
     record: (s, ctx) => {
       let { wins, losses } = s.stats.outcomes;
       if (wins + losses === 0) return null;
-      return { eyebrow: `My ${ctx.year} scoreboard`, title: `${full(wins)}–${full(losses)}`, lines: [`${signed(s.stats.value.net)} overall at today's values.`], art: { kind: "signature" } };
+      return { eyebrow: `My ${ctx.year} scoreboard`, title: `${full(wins)}–${full(losses)}`, lines: [`${signed(s.stats.value.net)} overall ${D.at_values(s.stats)}.`], art: { kind: "signature" } };
     },
     best: (s, ctx) =>
       s.stats.best && {
@@ -1090,5 +1110,5 @@ const NteWrappedSlides = (() => {
     { key: "outro", title: "Your card", ms: 0, hues: ["#8f7bff", "#ffc24d", "#d16bff"], build: outro, needs_details: true },
   ];
 
-  return { LIST, trade_card, item_tile, item_facts, quiz_order, goal_options, round_goal };
+  return { LIST, RAP_NOTE, trade_card, item_tile, item_facts, quiz_order, goal_options, round_goal };
 })();

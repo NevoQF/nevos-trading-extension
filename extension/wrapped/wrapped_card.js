@@ -42,7 +42,7 @@ const NteWrappedCard = (() => {
     let decided = stats.outcomes.wins + stats.outcomes.losses;
     let value_fact = journey
       ? { label: "Value this year", text: journey.pct === null ? signed(journey.delta) : signed_percent(journey.pct), tone: journey.delta >= 0 ? "up" : "down" }
-      : { label: "Net at today's values", text: signed(stats.value.net), tone: stats.value.net >= 0 ? "up" : "down" };
+      : { label: `Net ${D.at_values(stats)}`, text: signed(stats.value.net), tone: stats.value.net >= 0 ? "up" : "down" };
     let rate_fact =
       decided >= MIN_DECIDED_FOR_RATE
         ? { label: "Win rate", text: `${Math.round(stats.outcomes.win_rate * 100)}%` }
@@ -459,14 +459,14 @@ const NteWrappedCard = (() => {
     return {
       label: `Net from trades in ${ctx.year}`,
       value: signed(stats.value.net),
-      sub: `at today's values · ${full(stats.outcomes.wins)} W · ${full(stats.outcomes.losses)} L`,
+      sub: `${D.at_values(stats)} · ${full(stats.outcomes.wins)} W · ${full(stats.outcomes.losses)} L`,
       tone: stats.value.net > 0 ? "up" : stats.value.net < 0 ? "down" : "",
     };
   }
 
   function wide_facts(snapshot) {
     let { stats } = snapshot;
-    let facts = card_facts(snapshot).filter((fact) => fact.label !== "Value this year" && fact.label !== "Net at today's values");
+    let facts = card_facts(snapshot).filter((fact) => fact.label !== "Value this year" && !fact.label.startsWith("Net at"));
     let best = stats.best;
     facts.push(best ? { label: "Best trade", text: signed(best.diff), tone: "up" } : { label: "Items traded", text: full(stats.items.gave_count + stats.items.got_count) });
     return facts;
@@ -755,7 +755,7 @@ const NteWrappedCard = (() => {
     if (journey) {
       let pct = journey.pct === null ? "" : `, ${signed_percent(journey.pct)}`;
       lines.push(`Value ${short(journey.start.value)} → ${short(journey.end.value)} (${signed(journey.delta)}${pct})`);
-    } else lines.push(`${signed(stats.value.net)} from trades at today's values`);
+    } else lines.push(`${signed(stats.value.net)} from trades ${D.at_values(stats)}`);
     lines.push(
       [`${full(stats.count)} trades`, `${full(stats.partners.count)} people`, decided >= MIN_DECIDED_FOR_RATE && `${Math.round(stats.outcomes.win_rate * 100)}% win rate`]
         .filter(Boolean)

@@ -1481,6 +1481,24 @@ a.w-tile:hover {
   list-style: none;
 }
 
+.w-quiz-hint {
+  margin: -4px 0 0;
+  font-size: clamp(14px, 1.3vw, 17px);
+  font-weight: 600;
+  color: var(--soft);
+  transition:
+    opacity 300ms ease,
+    color 200ms ease;
+}
+
+.w-quiz-hint.is-nudged {
+  color: color-mix(in srgb, var(--w-a) 55%, #fff);
+}
+
+.w-quiz-hint.is-done {
+  opacity: 0;
+}
+
 .w-quiz-choice {
   display: grid;
   grid-template-columns: 30px 56px minmax(0, 1fr);
@@ -1606,6 +1624,62 @@ a.w-tile:hover {
   margin: 0;
   font-size: clamp(16px, 1.5vw, 21px);
   font-weight: 650;
+}
+
+/* Until one is picked, a light runs down the choices now and then, so they read as buttons. */
+.w-quiz.is-asking .w-quiz-choice {
+  animation: w-quiz-call 3s ease-in-out infinite;
+}
+
+.w-quiz.is-asking li:nth-child(2) .w-quiz-choice {
+  animation-delay: 0.18s;
+}
+
+.w-quiz.is-asking li:nth-child(3) .w-quiz-choice {
+  animation-delay: 0.36s;
+}
+
+.w-quiz.is-asking .w-quiz-choice:hover {
+  animation: none;
+}
+
+@keyframes w-quiz-call {
+  0%,
+  40%,
+  100% {
+    border-color: var(--hair);
+    box-shadow: none;
+  }
+
+  20% {
+    border-color: color-mix(in srgb, var(--w-a) 70%, #fff);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--w-a) 40%, transparent),
+      0 0 26px -8px color-mix(in srgb, var(--w-a) 80%, transparent);
+  }
+}
+
+/* A tap past the slide before picking shakes the choices once. */
+.w-quiz.is-nudged {
+  animation: w-quiz-shake 460ms ease-in-out;
+}
+
+@keyframes w-quiz-shake {
+  20% {
+    transform: translateX(-8px);
+  }
+
+  40% {
+    transform: translateX(7px);
+  }
+
+  60% {
+    transform: translateX(-5px);
+  }
+
+  80% {
+    transform: translateX(3px);
+  }
 }
 
 /* A row of small number tiles under a headline. */
@@ -1758,6 +1832,11 @@ a.w-tile:hover {
 
   .w-quiz-choice::before {
     transition: none;
+  }
+
+  .w-quiz.is-asking .w-quiz-choice,
+  .w-quiz.is-nudged {
+    animation: none;
   }
 
   .w-nav {

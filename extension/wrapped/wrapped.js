@@ -24,10 +24,11 @@
   const LOADER_SKIP_AFTER_MS = 5000;
   const LOADER_LEAVE_MS = 620;
   // What the loading screen waits for, listed in this order, with each part's share of the year's fill:
-  // the trades (the list, then every trade's details), then what single slides need. Pictures are waited
-  // for but not listed.
+  // the trades (the list, then every trade's details), Rolimons' item values, then what single slides need.
+  // Pictures are waited for but not listed.
   const PARTS = [
     { key: "trades", label: "Trades", weight: 0.7 },
+    { key: "values", label: "Item values", weight: 0.04 },
     { key: "rolimons", label: "Value history", weight: 0.06 },
     { key: "richest", label: "Top traders", weight: 0.08 },
     { key: "robux", label: "Robux", weight: 0.03 },
@@ -39,6 +40,8 @@
   const LIST_SHARE = 0.3;
   // Pictures are worth a short wait, not a long one.
   const PICTURES_MAX_MS = 4000;
+  // Item values the worker could not get are asked for again this often while the page is open.
+  const VALUES_RETRY_MS = 10000;
   const PAINT_EVERY_MS = 400;
   const READ_DONE_NOTE_MS = 5000;
   const ETA_WORTH_SAYING_MS = 20000;
@@ -58,8 +61,10 @@
   let me = null;
   let key = "";
   let record = null;
-  let value_of = () => 0;
+  // Until Rolimons' item values are in (read_values), every item counts at the RAP Roblox sent with it.
+  let value_of = make_value_of(null);
   let info_of = () => null;
+  let values_ready = false;
   // Rolimons' richest players (id -> { rank, value, name }), for Big fish; empty until read.
   let richest = new Map();
   let story = null;
@@ -251,7 +256,8 @@
   function snapshot() {
     if (cached_snapshot.version === version) return cached_snapshot.value;
     let rolimons = record.rolimons;
-    let stats = NteWrappedStats.compute(L.loaded_trades(record), value_of, { info_of, richest });
+    // by_rap: the item values are not in, so every item counts at its RAP and the slides say so.
+    let stats = { ...NteWrappedStats.compute(L.loaded_trades(record), value_of, { info_of, richest }), by_rap: !values_ready };
     let value = {
       stats,
       journey: NteWrappedStats.journey(rolimons?.points, year),
@@ -494,6 +500,7 @@
       let eta = L.eta_ms(last_pace);
       return ["Reading your trades", `${full(read.done)} of ${full(read.total)}${eta > ETA_WORTH_SAYING_MS ? ` · ${eta_text(eta)}` : ""}`];
     }
+    if (part_open("values")) return ["Getting item values", "From Rolimons"];
     if (part_open("rolimons")) return ["Getting your value history", "From your Rolimons profile"];
     if (part_open("richest")) return ["Finding the top traders", "Rolimons' top 1,000"];
     if (part_open("robux")) return ["Adding up your Robux", ""];
@@ -578,6 +585,28 @@
 
   // Each part says it is done only once its data is in place, so a story it opens has that data. After
   // "Skip the wait" each one shows up on its slide when it lands.
+  // The worker tries for a while before it answers without item values. The page then keeps asking, and
+  // what is on screen is built again with the values when they come.
+  async function read_values() {
+    set_part("values", "busy");
+    while (["loading", "story", "recap"].includes(page_state)) {
+      let data = await L.send("getData");
+      if (data?.items && Object.keys(data.items).length) {
+        value_of = make_value_of(data);
+        info_of = make_info_of(data);
+        values_ready = true;
+        version += 1;
+        set_part("values", "done");
+        if (page_state === "story") story?.refresh();
+        if (page_state === "recap") open_recap();
+        NteWrappedShare.refresh();
+        return;
+      }
+      set_part("values", "none");
+      await L.sleep(VALUES_RETRY_MS);
+    }
+  }
+
   async function read_rolimons() {
     set_part("rolimons", "busy");
     let had = record.rolimons?.at || 0;
@@ -726,10 +755,9 @@
     if (!me?.id) return show_signed_out();
     key = `${me.id}:${year}`;
     record = await L.read_record(key);
-    let [item_data] = await Promise.all([L.send("getData"), load_goals()]);
-    value_of = make_value_of(item_data);
-    info_of = make_info_of(item_data);
+    await load_goals();
     set_part("trades", "busy");
+    void read_values();
     void read_rolimons();
     void read_robux();
     void read_richest();
