@@ -2953,6 +2953,11 @@ function mass_send_handle_message(message, respond) {
           });
           return;
         }
+        // Another settings window may have started one; saying ok would look like this one is running.
+        if (ms_state.running) {
+          respond({ ok: false, error: "A mass send is already running. Stop it first." });
+          return;
+        }
         ms_run(message.config || {});
         respond({ ok: true });
       } catch (err) {
