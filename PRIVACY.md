@@ -28,6 +28,13 @@ If you turn on RoUtility trade ads, the extension posts the ad you build to rout
 
 If trade history or trade analysis features are used, trade-related data may be sent to nevos-extension.com endpoints so the feature can evaluate or store trade information. Values shown next to traders and friends are looked up through nevos-extension.com using their Roblox user ids. These requests are used to provide the requested extension features. Item history comes from RoUtility's public trade tracker: our server asks it using only the item or copy id, and does not pass on your account or IP address.
 
+## Trader reviews
+
+Full only. While "Trader Reviews" is on, opening a Roblox profile asks nevos-extension.com for that profile's reviews, which sends its user ID.
+
+To write, report or manage reviews you sign in on Roblox's own page, or, while Roblox limits that sign-in, the Extension saves a temporary outfit named with a code on your Roblox account, our server looks for that name in Roblox's public outfit list, and the Extension then deletes the outfit. We store your Roblox username and user ID, not your password or any Roblox login. Your account's age is checked once and not stored. A review (comment, date, your username, who it is about) is public to everyone with the Extension until you delete it, except that a review hidden after reports keeps a record without its text. Reported reviews are also posted to a private staff channel on our Discord server.
+
+
 ## Problem reports
 
 "Report a problem" (the flag button at the top of the Extension's settings window) sends a report only when you press Send. It contains what you typed plus the parts you leave ticked:

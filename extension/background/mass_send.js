@@ -1498,15 +1498,19 @@ function ms_2fa_required_error() {
   return "Could not solve 2FA. Enter the code in Mass Sending, or set up Roblox 2FA Autofill.";
 }
 
+function ms_is_network_error(text) {
+  return /failed to fetch|networkerror|load failed/i.test(String(text || ""));
+}
+
 function ms_2fa_failed_error(detail) {
   let extra = String(detail || "").trim();
   if (!extra) return "Could not solve 2FA.";
   if (/2fa|two step|verification|authenticator|challenge/i.test(extra)) {
     return extra.length > 160 ? `${extra.slice(0, 157)}…` : extra;
   }
-  // The verify call never got an answer: most often the account isn't on the Authenticator App option.
-  if (/failed to fetch|networkerror|load failed/i.test(extra))
-    return `Could not solve 2FA (${extra.slice(0, 60)}). Mass Sending only works with Roblox's Authenticator App 2-step option: check Settings → Security on Roblox.`;
+  // The 2-step request never got an answer (connection, VPN or a blocker), even after retrying.
+  if (ms_is_network_error(extra))
+    return `Couldn't reach Roblox's 2-step check (${extra.slice(0, 60)}). Check your connection, turn off any VPN or blocker for roblox.com, and try again. If it keeps happening, press "Report a problem" in settings right after.`;
   // Roblox often returns item/asset errors after an incomplete challenge continue.
   return `Could not solve 2FA (${extra.slice(0, 100)}).`;
 }
@@ -2241,6 +2245,7 @@ async function ms_send_trade(
     let verified = null;
     let code = String(code_info.code || "").replace(/\D/g, "");
     let secret = code_info.secret || ms_session_secret || null;
+    let network_retries = 0;
     while (!verified) {
       if (!ms_run_live(run_id)) {
         return {
@@ -2276,6 +2281,13 @@ async function ms_send_trade(
             false,
             run_id,
           );
+        }
+        // A request that never got an answer is usually a brief network drop: try twice more.
+        if (ms_is_network_error(err?.message) && network_retries < 2 && ms_run_live(run_id)) {
+          network_retries++;
+          ms_state.status = "Retrying 2FA…";
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+          continue;
         }
         if (!ms_is_totp_retryable_code_error(err)) {
           return {

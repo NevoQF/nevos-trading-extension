@@ -1743,6 +1743,7 @@
           show_inventory_values(current_user_id);
           profile_links_mod.default();
           show_owner_badge(current_user_id);
+          window.nte_show_trader_reviews?.(current_user_id);
           assert_profile_dominance();
         }
       }, 150);
@@ -1944,6 +1945,7 @@
       add_mobile_trade_button(user_id);
       show_roli_badges(user_id);
       show_owner_badge(user_id);
+      window.nte_show_trader_reviews?.(user_id);
       assert_profile_dominance();
       return;
     }

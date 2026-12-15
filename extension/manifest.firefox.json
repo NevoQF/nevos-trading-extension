@@ -24,6 +24,7 @@
       "background/mass_send.js",
       "background/problem_report.js",
       "background/routility_ads.js",
+      "background/trader_reviews.js",
       "background/background.js"
     ]
   },
@@ -38,7 +39,9 @@
         "optional": [
           "technicalAndInteraction",
           "websiteContent",
-          "browsingActivity"
+          "browsingActivity",
+          "personallyIdentifyingInfo",
+          "personalCommunications"
         ]
       }
     },
@@ -161,6 +164,7 @@
         "shared/username_lookup_guard.js",
         "shared/nte_icon_utils.js",
         "shared/nte_icons.js",
+        "content/trader_reviews.js",
         "content/user_profile_page.js"
       ],
       "matches": [
@@ -328,7 +332,7 @@
     "clipboardWrite"
   ],
   "short_name": "Nevos Trade",
-  "version": "3.10.64",
+  "version": "3.10.65",
   "web_accessible_resources": [
     {
       "matches": [

@@ -268,7 +268,8 @@
       raw.forEach((reason) => {
         let text = clean_display_text(reason);
         let key = normalize_copy_key(text);
-        if (!text || !key || key === action_key || seen.has(key)) return;
+        // Void's own "(+2 more reason(s) not shown)" line isn't a reason.
+        if (!text || !key || key === action_key || seen.has(key) || /^\(\+\d+ more reasons?/i.test(text)) return;
         seen.add(key);
         out.push(text);
       });

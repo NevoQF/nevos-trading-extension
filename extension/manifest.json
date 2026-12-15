@@ -125,6 +125,7 @@
         "shared/username_lookup_guard.js",
         "shared/nte_icon_utils.js",
         "shared/nte_icons.js",
+        "content/trader_reviews.js",
         "content/user_profile_page.js"
       ],
       "matches": [
@@ -258,7 +259,7 @@
       "run_at": "document_idle"
     }
   ],
-  "description": "Free trading extension for Roblox traders.",
+  "description": "Rolimons values, win/loss, trade alerts, mass sending and trade ads for Roblox limited trading. Free.",
   "host_permissions": [
     "https://api.rolimons.com/*",
     "https://www.rolimons.com/*",
@@ -302,7 +303,7 @@
     "activeTab"
   ],
   "short_name": "Nevos Trade",
-  "version": "3.10.64",
+  "version": "3.10.65",
   "web_accessible_resources": [
     {
       "matches": [

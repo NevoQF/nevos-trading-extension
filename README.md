@@ -25,7 +25,7 @@
 
 Release builds stay minified. This repo keeps the readable source, manifests, and assets.
 
-Each version is tagged (`v3.10.64`) and published as a [GitHub Release](https://github.com/NevoQF/nevos-trading-extension/releases) with the store zip files and SHA-256 checksums. See [VERIFY.md](VERIFY.md).
+Each version is tagged (`v3.10.65`) and published as a [GitHub Release](https://github.com/NevoQF/nevos-trading-extension/releases) with the store zip files and SHA-256 checksums. See [VERIFY.md](VERIFY.md).
 
 ## What It Is
 
@@ -82,6 +82,7 @@ cd nevos-trading-extension
 - Projected item flags.
 - Item profile links.
 - Item ownership history links.
+- Trader Reviews: short comments on Roblox profiles, from signed-in Roblox accounts.
 - User profile links.
 - User badge display.
 - Quick item search from the Roblox navbar.
