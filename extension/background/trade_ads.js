@@ -499,7 +499,18 @@ async function trade_ads_fetch_phrase(user_id) {
   return data.phrase;
 }
 
-async function trade_ads_verify_via_api(user_id) {
+// Never ask Rolimons for the phrase here: every getphrase call makes a new one, and the pasted one stops working.
+async function trade_ads_phrase_in_about(user_id, phrase) {
+  if (!phrase) return false;
+  try {
+    return (await trade_ads_get_roblox_bio(user_id)).includes(phrase);
+  } catch {
+    return false;
+  }
+}
+
+// `phrase` is the one the user was shown, if known; it is only used to explain a failed check.
+async function trade_ads_verify_via_api(user_id, phrase = "") {
   let response = await fetch(
     `https://api.rolimons.com/auth/v1/verifyphrase/${user_id}`,
     {
@@ -520,10 +531,13 @@ async function trade_ads_verify_via_api(user_id) {
       throw new Error(
         `Rolimons couldn't run the check (HTTP ${response.status}). That's on Rolimons' side. Try again later.`,
       );
+    let reason = data.error || data.message || "";
+    // Rolimons says the phrase is missing: read the About ourselves, so a checker problem on their side isn't
+    // blamed on the user.
+    if (/phrase/i.test(reason) && (await trade_ads_phrase_in_about(user_id, phrase)))
+      throw new Error("Your About has the phrase, but Rolimons' checker can't see it. That's on Rolimons' side. Try again later.");
     throw new Error(
-      data.error ||
-        data.message ||
-        "Verification failed. Add the phrase to your Roblox profile About, save, wait a few seconds, then try again.",
+      reason || "Verification failed. Add the phrase to your Roblox profile About, save, wait a few seconds, then try again.",
     );
   }
 
@@ -611,7 +625,7 @@ async function trade_ads_auto_verify(user_id) {
         original_bio ? `${original_bio}\n${phrase}` : phrase,
       );
     }
-    await trade_ads_verify_via_api(user_id);
+    await trade_ads_verify_via_api(user_id, phrase);
     let restored = already
       ? original_bio.split(phrase).join("").replace(/\n{2,}/g, "\n").trimEnd()
       : original_bio;
@@ -1880,7 +1894,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
         let me = await auth_res.json();
         if (me.id == null)
           return respond({ ok: false, error: "Sign in to Roblox first." });
-        await trade_ads_verify_via_api(me.id);
+        await trade_ads_verify_via_api(me.id, String(message.phrase || "").slice(0, 200));
         respond({ ok: true });
       } catch (err) {
         respond({ ok: false, error: err?.message || String(err) });
