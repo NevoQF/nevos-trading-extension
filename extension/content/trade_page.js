@@ -1001,7 +1001,11 @@
           let rm =
             void 0 !== rt ? "getRoutilityDataPeriodic" : "getRoutilityData";
           nte_send_message(rm, function (d) {
-            if (d) rt = d;
+            if (!d) return;
+            let first = void 0 === rt;
+            rt = d;
+            // Prices that arrive after the page was drawn: draw it again with them.
+            if (first && has_rolimons_items(n)) rolimons_refresh_callback?.();
           });
           nte_send_message(r, function (data) {
             if (apply_rolimons_data(data, t)) {
@@ -2866,7 +2870,8 @@
       rout_pct = !1,
       rout_amt = NaN,
       u_pct = !1,
-      u_amt = NaN;
+      u_amt = NaN,
+      u_has_robux = !1;
     try {
       [n, a] = await f();
     } catch (e) {
@@ -2886,7 +2891,7 @@
       }
     if (show_usd)
       try {
-        [u_pct, u_amt] = await usd_totals();
+        [u_pct, u_amt, u_has_robux] = await usd_totals();
       } catch (e) {
         console.debug("NTE trade USD stats failed", e);
       }
@@ -2990,6 +2995,8 @@
       if (rout_ready)
         tooltip += `${value_ready ? " " : ""}${l(both_values ? "Routility value" : "value", rout_win, rout_show_pct, rout_amt)}`;
       if (usd_ready) tooltip += ` ${l("USD", u_win, u_show_pct, u_amt, "$")}`;
+      if (usd_ready && u_has_robux)
+        tooltip += ` Robux is counted at $${robux_usd_per_1k} per 1,000.`;
       let stats_key = `${value_source}|${show_usd ? "1" : "0"}|${tooltip}|${e.innerHTML}`;
       if (r.dataset.nteStatsKey === stats_key && r.firstElementChild) {
         let current = r.firstElementChild;
@@ -3661,15 +3668,24 @@
       );
     return total;
   }
+  // Robux has no Routility price; same rate as the sales panel's USD estimate.
+  const robux_usd_per_1k = 3;
+  // [percent, amount, has Robux]
   async function usd_totals() {
+    // Until Routility prices load, items count as $0: show no USD yet.
+    if (!c.getRoutilityData()?.items) return [!1, NaN, !1];
+    let use_post_tax = await get_post_tax_trade_values_enabled();
     let offers = await get_trade_offer_elements();
-    if (!offers?.[0] || !offers?.[1]) return [!1, NaN];
-    let left = await usd_side(offers[0]);
-    let right = await usd_side(offers[1]);
-    if (!Number.isFinite(left) || !Number.isFinite(right)) return [!1, NaN];
+    if (!offers?.[0] || !offers?.[1]) return [!1, NaN, !1];
+    let give_robux = get_trade_offer_robux_total(offers[0]);
+    let get_robux = get_trade_offer_robux_total(offers[1]);
+    if (use_post_tax) get_robux = Math.round(0.7 * get_robux);
+    let left = (await usd_side(offers[0])) + (give_robux / 1000) * robux_usd_per_1k;
+    let right = (await usd_side(offers[1])) + (get_robux / 1000) * robux_usd_per_1k;
+    if (!Number.isFinite(left) || !Number.isFinite(right)) return [!1, NaN, !1];
     let diff = right - left;
     let pct = get_trade_percent(diff, left);
-    return [pct, diff];
+    return [pct, diff, give_robux > 0 || get_robux > 0];
   }
   // Routility value of an offer's items, without Robux.
   function routility_items_total(offer) {
