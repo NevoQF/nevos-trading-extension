@@ -2683,6 +2683,92 @@ async function fetch_player_proofs(name) {
   );
 }
 
+const player_trades_cache = new Map();
+const player_trades_page_size = 20;
+
+// RoUtility serves pictures through its own proxy; use the Roblox CDN address inside it.
+function routility_picture_url(value) {
+  try {
+    let url = new URL(String(value || ""), "https://routility.io");
+    let inner = new URL(url.searchParams.get("url") || url.href);
+    return inner.protocol === "https:" && inner.hostname.endsWith(".rbxcdn.com") ? inner.href : "";
+  } catch {
+    return "";
+  }
+}
+
+// A player's confirmed trades from RoUtility's public trade tracker, newest first, as "gave" and "got".
+async function fetch_player_trades(user_id, page = 1) {
+  let id = String(user_id || "").trim();
+  if (!/^\d{1,15}$/.test(id)) return { success: false, error: "Could not read this player's id." };
+  page = Math.max(1, Math.min(50, parseInt(page, 10) || 1));
+  let use_routility = await new Promise((resolve) =>
+    chrome.storage.local.get([trade_history_value_source_key], (result) =>
+      resolve(result?.[trade_history_value_source_key] === "routility"),
+    ),
+  );
+  let cache_key = `${id}:${page}:${use_routility}`;
+  let cached = get_trade_history_cached_value(player_trades_cache, cache_key);
+  if (cached !== null) return cached;
+
+  let res = await fetch_with_timeout(
+    `https://routility.io/web/player-trades/${id}?range=all&lopsided=show&limit=${player_trades_page_size}&page=${page}`,
+    { headers: { Accept: "application/json" }, credentials: "omit" },
+  );
+  if (res.status === 429) throw new Error("RoUtility is busy right now. Try again in a minute.");
+  if (!res.ok) throw new Error(`RoUtility answered ${res.status}.`);
+  let body = await parse_json_response_safe(res, "Player trades");
+  if (!Array.isArray(body?.trades)) throw new Error("RoUtility sent an answer we couldn't read.");
+
+  let item_data = use_routility ? null : await get_cached_item_data(600000).catch(() => null);
+  let side = (items) =>
+    (Array.isArray(items) ? items : []).map((item) => {
+      let name = String(item?.name || "").trim();
+      let asset_id = normalize_trade_history_asset_id(item?.asset_id);
+      let row = item_data ? get_rolimons_item(item_data, asset_id, name) : null;
+      let known = Array.isArray(row);
+      return {
+        assetId: asset_id,
+        name: name || (known ? String(row[0] || "") : ""),
+        thumb: routility_picture_url(item?.thumb),
+        value: Math.max(0, Number(known ? row[3] : item?.value_then) || 0),
+        rap: Math.max(0, Number(known ? row[2] : item?.rap) || 0),
+      };
+    });
+  let trades = body.trades.map((trade) => {
+    let gave = side(trade?.gave);
+    let got = side(trade?.got);
+    return {
+      timestamp: (Number(trade?.ts) || 0) * 1000,
+      partner: {
+        id: normalize_trade_history_asset_id(trade?.partner?.id),
+        name: String(trade?.partner?.name || "").trim(),
+        avatar: routility_picture_url(trade?.partner?.avatar),
+      },
+      gave,
+      got,
+      gaveTotal: get_trade_history_trade_total(gave),
+      gotTotal: get_trade_history_trade_total(got),
+      lopsided: trade?.lopsided === true,
+    };
+  });
+  return set_trade_history_cached_value(
+    player_trades_cache,
+    cache_key,
+    {
+      success: true,
+      trades,
+      page,
+      pages: Math.max(1, Number(body.meta?.pages) || 1),
+      total: Math.max(trades.length, Number(body.meta?.total_range) || 0),
+      isPrivate: body.meta?.private === true,
+      values: use_routility || !item_data ? "routility" : "rolimons",
+    },
+    item_proofs_cache_ttl_ms,
+    64,
+  );
+}
+
 const player_ad_tiers_cache_ttl_ms = 30 * 60 * 1000;
 const player_ad_tiers_cache_max_entries = 2000;
 let player_ad_tiers_cache = new Map();
@@ -5135,6 +5221,15 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
           success: false,
           error: err?.message || "Trades could not be loaded right now.",
         }),
+      );
+    return true;
+  }
+
+  if (message?.type === "getPlayerTrades") {
+    fetch_player_trades(message.userId, message.page)
+      .then(respond)
+      .catch((err) =>
+        respond({ success: false, error: err?.message || "Trades could not be loaded right now." }),
       );
     return true;
   }

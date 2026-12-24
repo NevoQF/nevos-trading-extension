@@ -86,13 +86,45 @@
         max-height:32px;
       }
       .nte-pt-wrap{position:relative;display:inline-block}
-      .nte-pt-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:1050;width:min(360px,92vw);max-height:420px;overflow:auto;padding:6px;border-radius:12px;background:#24262a;border:1px solid rgba(255,255,255,.1);box-shadow:0 14px 40px rgba(0,0,0,.45);text-align:left}
-      .nte-pt-head{padding:6px 8px 8px;font-size:12px;color:rgba(255,255,255,.55)}
-      .nte-pt-row{display:block;width:100%;padding:8px;border:0;border-radius:8px;background:transparent;color:#eee;text-align:left;cursor:pointer;font:inherit}
-      .nte-pt-row:hover{background:rgba(255,255,255,.07)}
-      .nte-pt-items{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-      .nte-pt-meta{display:block;margin-top:2px;font-size:12px;color:rgba(255,255,255,.55)}
-      .nte-pt-empty{padding:12px 10px;font-size:13px;color:rgba(255,255,255,.7)}
+      .nte-pt-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:1050;box-sizing:border-box;width:min(480px,94vw);max-height:min(560px,76vh);display:flex;flex-direction:column;overflow:hidden;border-radius:14px;background:#1d2026;border:1px solid rgba(255,255,255,.1);box-shadow:0 18px 48px rgba(0,0,0,.5);color:#e8ebf0;font-size:13px;line-height:1.4;text-align:left}
+      .nte-pt-head{display:flex;align-items:baseline;gap:8px;padding:12px 14px 10px;border-bottom:1px solid rgba(255,255,255,.08)}
+      .nte-pt-title{font-size:14px;font-weight:700}
+      .nte-pt-sub{font-size:12px;color:rgba(255,255,255,.6)}
+      .nte-pt-list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:8px;display:grid;gap:8px;align-content:start;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.22) transparent}
+      .nte-pt-card{padding:10px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06)}
+      .nte-pt-top{display:flex;align-items:center;gap:8px;min-width:0}
+      .nte-pt-avatar{flex:0 0 28px;width:28px;height:28px;border-radius:50%;object-fit:cover;background:rgba(255,255,255,.1)}
+      .nte-pt-who{min-width:0;flex:1}
+      .nte-pt-menu a.nte-pt-name{display:block;color:inherit;font-weight:600;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .nte-pt-menu a.nte-pt-name:hover{text-decoration:underline}
+      .nte-pt-age{font-size:12px;color:rgba(255,255,255,.6)}
+      .nte-pt-diff{flex:0 0 auto;padding:3px 8px;border-radius:999px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;background:rgba(255,255,255,.08)}
+      .nte-pt-diff.is-win{background:rgba(52,199,123,.16);color:#6fe0a4}
+      .nte-pt-diff.is-loss{background:rgba(239,91,91,.16);color:#ff9d9d}
+      .nte-pt-sides{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:10px}
+      .nte-pt-side{min-width:0;padding:8px;border-radius:8px;background:rgba(0,0,0,.2)}
+      .nte-pt-side-head{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px;font-size:12px;color:rgba(255,255,255,.6)}
+      .nte-pt-total{font-weight:700;color:#e8ebf0;font-variant-numeric:tabular-nums}
+      .nte-pt-items{display:grid;gap:4px}
+      .nte-pt-menu a.nte-pt-item{display:flex;align-items:center;gap:8px;min-width:0;padding:2px;border-radius:6px;color:inherit;text-decoration:none}
+      .nte-pt-menu a.nte-pt-item:hover{background:rgba(255,255,255,.07)}
+      .nte-pt-thumb{flex:0 0 38px;width:38px;height:38px;border-radius:6px;object-fit:contain;background:rgba(255,255,255,.06)}
+      .nte-pt-item-copy{min-width:0;display:grid}
+      .nte-pt-item-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+      .nte-pt-item-value{font-size:12px;color:rgba(255,255,255,.6);font-variant-numeric:tabular-nums}
+      .nte-pt-note{margin-top:8px;font-size:12px;color:rgba(255,255,255,.6)}
+      .nte-pt-btn2{display:inline-flex;align-items:center;justify-content:center;min-height:28px;margin-top:8px;padding:0 10px;border:0;border-radius:8px;background:rgba(255,255,255,.1);color:inherit;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+      .nte-pt-btn2:hover{background:rgba(255,255,255,.17)}
+      .nte-pt-btn2[disabled]{opacity:.6;cursor:wait}
+      .nte-pt-more{margin:0;min-height:34px}
+      .nte-pt-menu a:focus-visible,.nte-pt-btn2:focus-visible{outline:2px solid #4ba3f5;outline-offset:1px}
+      .nte-pt-proof-text{margin-top:8px;white-space:pre-line;overflow-wrap:anywhere;font-size:12px;color:rgba(255,255,255,.82)}
+      .nte-pt-foot{padding:9px 14px;border-top:1px solid rgba(255,255,255,.08);font-size:12px;color:rgba(255,255,255,.6)}
+      .nte-pt-menu .nte-pt-foot a{color:#7fc0ff}
+      .nte-pt-empty{padding:18px 12px;text-align:center;color:rgba(255,255,255,.72)}
+      .nte-pt-skel{height:112px;background:linear-gradient(90deg,rgba(255,255,255,.04),rgba(255,255,255,.09),rgba(255,255,255,.04));background-size:220% 100%;animation:ntePtSkel 1.3s linear infinite}
+      @keyframes ntePtSkel{from{background-position:110% 0}to{background-position:-110% 0}}
+      @media (prefers-reduced-motion:reduce){.nte-pt-skel{animation:none}}
       .nte-rp-btn.is-busy,
       .nte-ih-btn.is-busy{opacity:.72;pointer-events:none}
 
@@ -563,7 +595,7 @@
     return true;
   }
 
-  // Player pages: "Recent Trades" dropdown built from posted trade proofs.
+  // Player pages: "Recent Trades" dropdown from RoUtility's trade tracker and posted trade proofs.
   function player_name_from_page() {
     let h1 = document.querySelector("h1");
     let text = h1?.childNodes?.[0]?.textContent || h1?.textContent || "";
@@ -606,51 +638,170 @@
     await render_slide();
   }
 
+  function short_number(value) {
+    let n = Math.abs(Number(value) || 0);
+    if (n >= 1e6) return `${(n / 1e6).toFixed(n >= 1e7 ? 1 : 2).replace(/\.?0+$/, "")}M`;
+    if (n >= 1e4) return `${(n / 1e3).toFixed(1).replace(/\.0$/, "")}K`;
+    return Math.round(n).toLocaleString("en-US");
+  }
+
+  function picture_html(url, class_name) {
+    return url
+      ? `<img class="${class_name}" src="${attr_esc(url)}" alt="" loading="lazy" decoding="async">`
+      : `<span class="${class_name}"></span>`;
+  }
+
+  function trade_side_html(label, items, total) {
+    let rows = items
+      .map((item) => {
+        let worth = item.value || item.rap;
+        let kind = item.value ? "" : " RAP";
+        return `<a class="nte-pt-item" href="/item/${attr_esc(item.assetId)}" title="${attr_esc(`${item.name} · ${worth.toLocaleString("en-US")}${kind}`)}">
+          ${picture_html(item.thumb, "nte-pt-thumb")}
+          <span class="nte-pt-item-copy"><span class="nte-pt-item-name">${esc(item.name || "Item")}</span><span class="nte-pt-item-value">${short_number(worth)}${kind}</span></span>
+        </a>`;
+      })
+      .join("");
+    return `<div class="nte-pt-side"><div class="nte-pt-side-head"><span>${label}</span><span class="nte-pt-total">${short_number(total)}</span></div><div class="nte-pt-items">${rows}</div></div>`;
+  }
+
+  function trade_card_html(trade, proof_index) {
+    let diff = trade.gotTotal - trade.gaveTotal;
+    let percent = trade.gaveTotal > 0 ? Math.round((diff / trade.gaveTotal) * 100) : 0;
+    let sign = diff > 0 ? "+" : diff < 0 ? "−" : "";
+    let tone = diff > 0 ? " is-win" : diff < 0 ? " is-loss" : "";
+    let name = trade.partner.name || "Unknown player";
+    return `<div class="nte-pt-card">
+      <div class="nte-pt-top">
+        ${picture_html(trade.partner.avatar, "nte-pt-avatar")}
+        <div class="nte-pt-who">
+          ${trade.partner.id ? `<a class="nte-pt-name" href="/player/${attr_esc(trade.partner.id)}">${esc(name)}</a>` : `<span class="nte-pt-name">${esc(name)}</span>`}
+          <div class="nte-pt-age" title="${attr_esc(new Date(trade.timestamp).toLocaleString())}">${esc(format_age(trade.timestamp))}</div>
+        </div>
+        <span class="nte-pt-diff${tone}">${diff ? `${sign}${short_number(diff)}${percent && percent < 1000 ? ` (${sign}${Math.abs(percent)}%)` : ""}` : "Even"}</span>
+      </div>
+      <div class="nte-pt-sides">${trade_side_html("Gave", trade.gave, trade.gaveTotal)}${trade_side_html("Got", trade.got, trade.gotTotal)}</div>
+      ${trade.lopsided ? `<div class="nte-pt-note">Very uneven. Robux or cash was probably added.</div>` : ""}
+      ${proof_index >= 0 ? `<button type="button" class="nte-pt-btn2" data-proof="${proof_index}">View proof</button>` : ""}
+    </div>`;
+  }
+
+  // A posted proof whose trade RoUtility doesn't have.
+  function proof_card_html(proof, index, name) {
+    let info = proof_summary(proof.content);
+    let other = info.sender.toLowerCase() === name.toLowerCase() ? info.receiver : info.sender;
+    return `<div class="nte-pt-card">
+      <div class="nte-pt-top"><div class="nte-pt-who"><span class="nte-pt-name">${esc(info.items)}</span><div class="nte-pt-age">${esc([other ? `with ${other}` : "", format_age(proof.timestamp)].filter(Boolean).join(" · "))}</div></div><span class="nte-pt-diff">Proof only</span></div>
+      ${info.values ? `<div class="nte-pt-proof-text">${esc(info.values)}</div>` : ""}
+      <button type="button" class="nte-pt-btn2" data-proof="${index}">View proof</button>
+    </div>`;
+  }
+
+  // Same partner, closest date within 2 days (proofs only carry a day).
+  function match_proof(trade, proofs, name, used) {
+    let partner = trade.partner.name.toLowerCase();
+    if (!partner) return -1;
+    let best = -1;
+    let best_gap = 2 * 86400000;
+    proofs.forEach((proof, index) => {
+      if (used.has(index)) return;
+      let info = proof_summary(proof.content);
+      let names = [info.sender.toLowerCase(), info.receiver.toLowerCase()];
+      if (!names.includes(partner) || !names.includes(name.toLowerCase())) return;
+      let gap = Math.abs((Number(proof.timestamp) || 0) - trade.timestamp);
+      if (gap <= best_gap) {
+        best = index;
+        best_gap = gap;
+      }
+    });
+    if (best >= 0) used.add(best);
+    return best;
+  }
+
+  function keep_menu_on_screen(menu) {
+    let left = menu.getBoundingClientRect().left;
+    if (left < 8) menu.style.right = `${Math.floor(left - 8)}px`;
+  }
+
   async function toggle_player_menu(btn) {
     if (document.querySelector(".nte-pt-menu")) return close_player_menu();
     let name = player_name_from_page();
+    let user_id = (location.pathname.match(/^\/player\/(\d+)/i) || [])[1] || "";
     let menu = document.createElement("div");
     menu.className = "nte-pt-menu";
-    menu.innerHTML = `<div class="nte-pt-empty">Loading recent trades…</div>`;
+    menu.innerHTML = `<div class="nte-pt-head"><span class="nte-pt-title">Recent Trades</span><span class="nte-pt-sub">Loading…</span></div><div class="nte-pt-list">${'<div class="nte-pt-card nte-pt-skel"></div>'.repeat(3)}</div>`;
     btn.after(menu);
+    keep_menu_on_screen(menu);
     btn.setAttribute("aria-expanded", "true");
-    let response = await send_message({ type: "getPlayerProofs", name });
+
+    let [history, posted] = await Promise.all([
+      send_message({ type: "getPlayerTrades", userId: user_id, page: 1 }),
+      send_message({ type: "getPlayerProofs", name }),
+    ]);
     if (!menu.isConnected) return;
-    let results = Array.isArray(response?.results) ? response.results : [];
-    if (!response?.success) {
-      menu.innerHTML = `<div class="nte-pt-empty">${esc(response?.error || "Could not load trades right now.")}</div>`;
-      return;
+    let list = menu.querySelector(".nte-pt-list");
+    let sub = menu.querySelector(".nte-pt-sub");
+    let trades = history?.success ? history.trades : [];
+    let proofs = posted?.success && Array.isArray(posted.results) ? posted.results : [];
+    let used = new Set();
+    let trade_html = (trade) => trade_card_html(trade, match_proof(trade, proofs, name, used));
+
+    let cards = trades.map((trade) => ({ at: trade.timestamp, html: trade_html(trade) }));
+    // Older pages may still hold a proof's trade, so only list proofs from the time shown so far.
+    let oldest = history?.pages > 1 ? Math.min(...trades.map((trade) => trade.timestamp)) : 0;
+    proofs.forEach((proof, index) => {
+      let at = Number(proof.timestamp) || 0;
+      if (!used.has(index) && at >= oldest) cards.push({ at, html: proof_card_html(proof, index, name) });
+    });
+    cards.sort((a, b) => b.at - a.at);
+
+    sub.textContent = history?.success && history.total
+      ? `${history.total.toLocaleString("en-US")} tracked · ${history.values === "rolimons" ? "today's Rolimons values" : "RoUtility values at the time"}`
+      : "";
+    let problem = !history?.success
+      ? history?.error || "Tracked trades could not be loaded right now."
+      : history.isPrivate
+        ? "This player's inventory is private, so their trades can't be tracked."
+        : "";
+    list.innerHTML =
+      (problem ? `<div class="nte-pt-empty">${esc(problem)}</div>` : "") +
+      (cards.map((card) => card.html).join("") || (problem ? "" : `<div class="nte-pt-empty">No trades found for ${esc(name)} yet.</div>`));
+
+    let foot = document.createElement("div");
+    foot.className = "nte-pt-foot";
+    foot.innerHTML = `Data from <a href="https://routility.io/" target="_blank" rel="noopener noreferrer">RoUtility</a>${proofs.length ? " and posted trade proofs" : ""}`;
+    menu.appendChild(foot);
+
+    let page = 1;
+    if (history?.pages > 1) {
+      let more = document.createElement("button");
+      more.type = "button";
+      more.className = "nte-pt-btn2 nte-pt-more";
+      more.textContent = "Show older trades";
+      list.appendChild(more);
+      more.addEventListener("click", async () => {
+        more.disabled = true;
+        more.textContent = "Loading…";
+        let next = await send_message({ type: "getPlayerTrades", userId: user_id, page: page + 1 });
+        if (!menu.isConnected) return;
+        more.disabled = false;
+        more.textContent = next?.success ? "Show older trades" : "Couldn't load more. Try again";
+        if (!next?.success) return;
+        page += 1;
+        more.insertAdjacentHTML("beforebegin", next.trades.map(trade_html).join(""));
+        if (page >= next.pages || !next.trades.length) more.style.display = "none";
+      });
     }
-    if (!results.length) {
-      menu.innerHTML = `<div class="nte-pt-empty">No posted trade proofs for ${esc(name)} yet.</div>`;
-      return;
-    }
-    menu.innerHTML =
-      `<div class="nte-pt-head">Recent trades · from trade proofs</div>` +
-      results
-        .slice(0, 15)
-        .map((proof, index) => {
-          let info = proof_summary(proof.content);
-          let sent = info.sender.toLowerCase() === name.toLowerCase();
-          let other = sent ? info.receiver : info.sender;
-          let meta = [
-            info.values,
-            other ? `with ${other}` : "",
-            format_age(proof.timestamp),
-          ].filter(Boolean);
-          return `<button type="button" class="nte-pt-row" data-index="${index}">
-            <span class="nte-pt-items">${esc(info.items)}</span>
-            <span class="nte-pt-meta">${esc(meta.join(" · "))}</span>
-          </button>`;
-        })
-        .join("");
+
     menu.addEventListener("click", (event) => {
-      let row = event.target.closest(".nte-pt-row");
-      if (!row) return;
-      open_player_slide(response, name, Number(row.dataset.index)).catch(
+      let button = event.target.closest("[data-proof]");
+      if (!button) return;
+      open_player_slide(posted, name, Number(button.dataset.proof)).catch(
         () => show_status("error", "Could not load proofs right now."),
       );
     });
+    // Pictures Roblox no longer serves leave an empty tile instead of a broken image.
+    menu.addEventListener("error", (event) => event.target.matches?.("img") && event.target.removeAttribute("src"), true);
   }
 
   function inject_player_button() {
@@ -676,6 +827,9 @@
     host.prepend(wrap);
     document.addEventListener("click", (event) => {
       if (!event.target.closest(".nte-pt-wrap")) close_player_menu();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") close_player_menu();
     });
     return true;
   }
