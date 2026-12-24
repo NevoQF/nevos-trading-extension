@@ -2385,7 +2385,11 @@
   }
   function sync_trade_offer_total_usd_clearance() {
     for (let offer of document.querySelectorAll(".trade-list-detail-offer")) {
-      let total_line = find_trade_offer_total_line(offer);
+      // With Robux in the offer, "Robux Offered" sits above Total Value: clear whichever comes first.
+      let total_line =
+        [...offer.querySelectorAll(".robux-line")].find(
+          (line) => line.getBoundingClientRect().height > 0,
+        ) || find_trade_offer_total_line(offer);
       if (!(total_line instanceof Element)) continue;
       let wrap =
         total_line.parentElement instanceof Element &&
@@ -2395,6 +2399,9 @@
         )
           ? total_line.parentElement
           : total_line;
+      // Left over from a trade whose first line was the other one.
+      for (let old of offer.querySelectorAll("[data-nte-usd-total-clearance]"))
+        if (old !== wrap) clear_offer_total_usd_clearance(old);
       // Measured with the current margin in place and written only when it changes:
       // clearing and re-setting it on every stats pass flipped two attributes while idle.
       let current = wrap.hasAttribute("data-nte-usd-total-clearance")
