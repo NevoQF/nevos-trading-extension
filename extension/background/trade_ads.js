@@ -532,10 +532,11 @@ async function trade_ads_verify_via_api(user_id, phrase = "") {
         `Rolimons couldn't run the check (HTTP ${response.status}). That's on Rolimons' side. Try again later.`,
       );
     let reason = data.error || data.message || "";
-    // Rolimons says the phrase is missing: read the About ourselves, so a checker problem on their side isn't
-    // blamed on the user.
+    // Rolimons says the phrase is missing, but the signed-in user can read it: their bio is hidden from others.
     if (/phrase/i.test(reason) && (await trade_ads_phrase_in_about(user_id, phrase)))
-      throw new Error("Your About has the phrase, but Rolimons' checker can't see it. That's on Rolimons' side. Try again later.");
+      throw new Error(
+        "Your About has the phrase, but Rolimons can't see it. On Roblox, open Settings → Privacy → Visibility & private servers and set Bio to Everyone, then check again. If it's already on Everyone, wait a few minutes and retry.",
+      );
     throw new Error(
       reason || "Verification failed. Add the phrase to your Roblox profile About, save, wait a few seconds, then try again.",
     );
