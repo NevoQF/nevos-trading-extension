@@ -1469,11 +1469,18 @@ function trade_ad_notif_webhook_embed(match, people) {
   if (Number(match.haveRobux) > 0) offer.push(`R$ ${trade_ad_notif_short(match.haveRobux)}`);
   let value = Number(people.tiers?.values?.[String(user_id)]);
   let tier = Number(people.tiers?.players?.[String(user_id)]) || 0;
+  let ad_count = people.tiers?.counts?.[String(user_id)];
+  let ads_text =
+    Number.isSafeInteger(ad_count) && ad_count > 0
+      ? `${ad_count.toLocaleString("en-US")} ad${ad_count === 1 ? "" : "s"}`
+      : tier > 0
+        ? `${tier.toLocaleString("en-US")}+ ads`
+        : "";
   let created_s = Math.floor(trade_ad_notif_created_ms(match) / 1000);
   let trader = [
     `[${name}](https://www.roblox.com/users/${user_id}/profile)`,
     Number.isFinite(value) && value > 0 ? `value ${trade_ad_notif_short(value)}` : "",
-    tier > 0 ? `${tier.toLocaleString("en-US")}+ ads` : "",
+    ads_text,
     `[Rolimons](https://www.rolimons.com/player/${user_id})`,
   ].filter(Boolean);
   let lines = [

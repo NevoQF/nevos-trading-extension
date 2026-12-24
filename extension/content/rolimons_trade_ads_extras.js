@@ -1,13 +1,14 @@
 // Rolimons trade-ad pages: Offer Robux filter (page-world patch), a badge
-// with each poster's trade-ad count tier, and a "$" sales panel per item.
+// with each poster's trade-ad count, and a "$" sales panel per item.
 (() => {
   const OPTION_NAME = "Fix Rolimons Pages";
   const PATCH_PATH = "scripts/rolimons_trade_ads_patch.js";
   const TIER_LABELS = { 0: "<10 ads", 10: "10+ ads", 100: "100+ ads", 1000: "1k+ ads", 10000: "10k+ ads" };
   // ad tiers: active -> backing-off (3 s, 6 s, 12 s, then every 3 min) -> active; a success resets
   let tiers = {};
-  // Rolimons inventory value per player, from the same lookup.
+  // Rolimons inventory value and exact trade-ad count per player, from the same lookup.
   let player_values = {};
+  let ad_counts = {};
   let pending = new Set();
   let paint_timer = 0;
   let tier_failures = 0;
@@ -153,9 +154,10 @@
         badge.className = "nte-ad-tier";
         player.link.after(badge);
       }
-      let label = TIER_LABELS[tier] || "";
+      let count = ad_counts[player.id];
+      let label = count != null ? `${count.toLocaleString("en-US")} ad${count === 1 ? "" : "s"}` : TIER_LABELS[tier] || "";
       if (badge.textContent !== label) badge.textContent = label;
-      let title = "Trade ads this player has created (from RoliBadges)";
+      let title = "Trade ads this player has created on Rolimons";
       if (badge.title !== title) badge.title = title;
       badge.classList.toggle("is-heavy", tier >= 1000);
       paint_value(card, player.id, badge);
@@ -225,6 +227,7 @@
     for (let id of ids) {
       pending.delete(id);
       if (res?.values?.[id] != null && Number.isFinite(Number(res.values[id]))) player_values[id] = Number(res.values[id]);
+      if (Number.isSafeInteger(res?.counts?.[id])) ad_counts[id] = res.counts[id];
       if (id in players) tiers[id] = players[id];
       else if (usable && !res.partial) {
         // Skipped by the server: hide it and don't re-ask every second.

@@ -2687,7 +2687,7 @@ const player_ad_tiers_cache_ttl_ms = 30 * 60 * 1000;
 const player_ad_tiers_cache_max_entries = 2000;
 let player_ad_tiers_cache = new Map();
 
-// Trade-ad count tier per player (0/10/100/1000/10000) from RoliBadges, plus inventory value.
+// Trade-ad count tier per player (0/10/100/1000/10000), the exact count when Rolimons gives one, plus inventory value.
 async function fetch_player_ad_tiers(ids) {
   let list = [...new Set((ids || []).map(String))]
     .filter((id) => /^\d+$/.test(id))
@@ -2697,6 +2697,7 @@ async function fetch_player_ad_tiers(ids) {
   let values = {};
   // flags: "private" or "terminated" for players whose value can't be read (friends lists say so).
   let flags = {};
+  let counts = {};
   let missing = [];
   for (let id of list) {
     let hit = get_trade_history_cached_value(player_ad_tiers_cache, id);
@@ -2707,16 +2708,17 @@ async function fetch_player_ad_tiers(ids) {
     players[id] = hit.tier;
     if (hit.value != null) values[id] = hit.value;
     if (hit.flag) flags[id] = hit.flag;
+    if (hit.count != null) counts[id] = hit.count;
   }
-  if (!missing.length) return { players, values, flags };
+  if (!missing.length) return { players, values, flags, counts };
   let res = await fetch_with_timeout(`${player_ad_tiers_api_url}?ids=${missing.join(",")}`, {
     headers: nte_api_headers(),
     cache: "no-store",
   }).catch(() => null);
   // partial: the cached players are good, the rest were not answered and should be asked again.
-  if (!res?.ok) return { players, values, flags, partial: true };
+  if (!res?.ok) return { players, values, flags, counts, partial: true };
   let body = await parse_json_response_safe(res, "Player ad tiers").catch(() => null);
-  if (!body?.ok || is_nte_api_decoy_response(body)) return { players, values, flags, partial: true };
+  if (!body?.ok || is_nte_api_decoy_response(body)) return { players, values, flags, counts, partial: true };
   // values: Rolimons inventory value per player (same lookup as the tier).
   for (let [id, tier] of Object.entries(body.players || {})) {
     if (!list.includes(id)) continue;
@@ -2726,16 +2728,19 @@ async function fetch_player_ad_tiers(ids) {
     if (value != null) values[id] = value;
     let flag = ["private", "terminated"].includes(body.flags?.[id]) ? body.flags[id] : "";
     if (flag) flags[id] = flag;
+    let count = Number(body.counts?.[id]);
+    count = Number.isSafeInteger(count) && count >= 0 ? count : null;
+    if (count != null) counts[id] = count;
     if (tier == null) continue;
     set_trade_history_cached_value(
       player_ad_tiers_cache,
       id,
-      { tier, value, flag },
+      { tier, value, flag, count },
       player_ad_tiers_cache_ttl_ms,
       player_ad_tiers_cache_max_entries,
     );
   }
-  return { players, values, flags };
+  return { players, values, flags, counts };
 }
 const item_proofs_cache_ttl_ms = 10 * 60 * 1000;
 const item_proofs_cache_max_entries = 256;
