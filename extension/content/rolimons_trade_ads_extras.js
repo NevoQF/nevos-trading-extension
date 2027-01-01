@@ -228,12 +228,11 @@
       pending.delete(id);
       if (res?.values?.[id] != null && Number.isFinite(Number(res.values[id]))) player_values[id] = Number(res.values[id]);
       if (Number.isSafeInteger(res?.counts?.[id])) ad_counts[id] = res.counts[id];
-      if (id in players) tiers[id] = players[id];
-      else if (usable && !res.partial) {
-        // Skipped by the server: hide it and don't re-ask every second.
-        tiers[id] = null;
-        tier_skip_until[id] = Date.now() + TIER_SKIP_RETRY_MS;
-      }
+      // Anyone left out was over the server's limit for one call, so the next round asks again.
+      if (!(id in players)) continue;
+      tiers[id] = players[id];
+      // Rolimons couldn't say: hide it and don't re-ask every second.
+      if (players[id] == null) tier_skip_until[id] = Date.now() + TIER_SKIP_RETRY_MS;
     }
     paint();
     // The server answers a capped batch; ask again for the rest after the gap.
