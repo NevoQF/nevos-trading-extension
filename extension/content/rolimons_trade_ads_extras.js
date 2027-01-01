@@ -406,7 +406,7 @@
       let host = img.parentElement;
       if (!host || host.querySelector(".nte-sp-btn")) continue;
       let id = (img.getAttribute("onclick") || "").match(
-        /item_select_handler\s*\(\s*(\d+)/,
+        /item_select_handler\s*\(\s*['"]?(?:\d+:)?(\d+)/,
       )?.[1];
       if (!id) continue;
       let name = (img.getAttribute("data-original-title") || "")

@@ -948,7 +948,7 @@
       /^\/trades\/?$/i.test(path) ||
       /^\/tradead\/\d+\/?$/i.test(path) ||
       /^\/playertrades(?:\/\d+)?\/?$/i.test(path) ||
-      /^\/itemtrades(?:\/\d+)?\/?$/i.test(path)
+      /^\/(?:item|bundle)trades(?:\/\d+)?\/?$/i.test(path)
     );
   }
 
@@ -1738,7 +1738,7 @@
   function parse_tc_item_from_el(el) {
     if (!(el instanceof Element)) return null;
     let onclick = el.getAttribute("onclick") || "";
-    let match = onclick.match(/item_select_handler\s*\(\s*(\d+)/);
+    let match = onclick.match(/item_select_handler\s*\(\s*['"]?(?:\d+:)?(\d+)/);
     if (match) {
       let title = el.getAttribute("data-original-title") || el.getAttribute("title") || "";
       let name = title.split(/<br\s*\/?>/i)[0].replace(/<[^>]+>/g, "").trim();
@@ -2090,7 +2090,7 @@
     if (!side) return items;
     for (let img of side.querySelectorAll("img.ad_item_img")) {
       let onclick = img.getAttribute("onclick") || "";
-      let match = onclick.match(/item_select_handler\s*\(\s*(\d+)/);
+      let match = onclick.match(/item_select_handler\s*\(\s*['"]?(?:\d+:)?(\d+)/);
       if (!match) continue;
       let title = img.getAttribute("data-original-title") || "";
       let name = title.split(/<br\s*\/?>/i)[0].replace(/<[^>]+>/g, "").trim();

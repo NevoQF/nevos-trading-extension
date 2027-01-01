@@ -1478,6 +1478,22 @@ function trade_ads_sum_side_roli_value(asset_ids, item_data, face_map) {
   return s;
 }
 
+// Rolimons' v2 createad takes typed items (1 = asset, 2 = bundle). Our body holds faces by classic face id.
+function trade_ads_rolimons_v2_body(body, item_data, face_map) {
+  let typed_items = (ids) =>
+    (ids || []).map((id) => {
+      let bundle = face_map?.[String(id)] || (item_data?.bundleIds?.[String(id)] ? id : null);
+      return bundle ? { item_id: Number(bundle), item_type: 2 } : { item_id: Number(id), item_type: 1 };
+    });
+  let offer = { items: typed_items(body.offer_item_ids) };
+  if (body.offer_robux > 0) offer.robux = body.offer_robux;
+  return {
+    player_id: body.player_id,
+    offer,
+    request: { items: typed_items(body.request_item_ids), tags: body.request_tags || [] },
+  };
+}
+
 async function trade_ads_notify_post_success(_config, body, item_data) {
   let prefs = await trade_ads_get_config_merged();
   if (prefs.notify_on_post === false) return;
@@ -1590,6 +1606,7 @@ async function trade_ads_post_now_inner(options) {
     );
 
   let body = await trade_ads_build_post_body(config, item_data, owned_counts, inv);
+  let v2_body = trade_ads_rolimons_v2_body(body, item_data, await trade_ads_face_bundle_map());
 
   let roli_headers = {
     accept: "application/json",
@@ -1600,12 +1617,12 @@ async function trade_ads_post_now_inner(options) {
   let response;
   try {
     response = await fetch_with_timeout(
-      "https://api.rolimons.com/tradeads/v1/createad",
+      "https://api.rolimons.com/tradeads/v2/createad",
       {
         method: "POST",
         credentials: session.credentials,
         headers: roli_headers,
-        body: JSON.stringify(body),
+        body: JSON.stringify(v2_body),
       },
       60000,
     );

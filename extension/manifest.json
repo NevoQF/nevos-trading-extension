@@ -211,7 +211,9 @@
         "https://www.rolimons.com/itemtrades",
         "https://www.rolimons.com/itemtrades*",
         "https://rolimons.com/itemtrades",
-        "https://rolimons.com/itemtrades*"
+        "https://rolimons.com/itemtrades*",
+        "https://www.rolimons.com/bundletrades/*",
+        "https://rolimons.com/bundletrades/*"
       ],
       "run_at": "document_idle"
     },
@@ -254,7 +256,9 @@
         "https://rolimons.com/trades",
         "https://rolimons.com/trades*",
         "https://www.rolimons.com/itemtrades/*",
-        "https://rolimons.com/itemtrades/*"
+        "https://rolimons.com/itemtrades/*",
+        "https://www.rolimons.com/bundletrades/*",
+        "https://rolimons.com/bundletrades/*"
       ],
       "run_at": "document_idle"
     }
