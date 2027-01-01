@@ -1231,6 +1231,24 @@ function get_extension_store_review_info() {
   return null;
 }
 
+// Shown on the main tab and in Mass Send; closing it once closes both.
+function store_review_banner_config() {
+  let store = get_extension_store_review_info();
+  if (!store) return null;
+  return {
+    storageKey: nte_rate_banner_dismissed_key,
+    className: "nte-rate-banner",
+    closeSelector: ".nte-rate-banner-close",
+    html: `
+      <div class="nte-rate-banner-text">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+        <span>Enjoying the extension? <a href="${escape_html_attr(store.url)}" data-open-new-tab="true" rel="noopener noreferrer">Leave a quick review</a> on the ${escape_html(store.label)} if you like it.</span>
+      </div>
+      <button type="button" class="nte-rate-banner-close" title="Dismiss">×</button>
+    `,
+  };
+}
+
 async function append_options_prompt_banner(container, config) {
   let storage_key = config.storageKey;
   let dismissed = await get_storage([storage_key]);
@@ -1243,7 +1261,8 @@ async function append_options_prompt_banner(container, config) {
     .querySelector(config.closeSelector)
     .addEventListener("click", async () => {
       await set_storage({ [storage_key]: true });
-      banner.remove();
+      // The review banner can be on two tabs at once.
+      for (let shown of document.querySelectorAll(`.${config.className}`)) shown.remove();
     });
   container.append(banner);
 }
@@ -1355,7 +1374,7 @@ function render_about_review_cta() {
   root.innerHTML = `
     <a href="${store_url}" data-open-new-tab="true" rel="noopener noreferrer" class="review-cta">
       <div class="review-cta-kicker">${store_label}</div>
-      <div class="review-cta-title">Please rate the extension 5* and leave a review</div>
+      <div class="review-cta-title">Leave a review</div>
       <div class="review-cta-copy">If this extension helps, a quick review helps too.</div>
     </a>
   `;
@@ -4929,21 +4948,8 @@ async function render_options() {
     `,
   });
 
-  let store = get_extension_store_review_info();
-  if (store) {
-    await append_options_prompt_banner(banners, {
-      storageKey: nte_rate_banner_dismissed_key,
-      className: "nte-rate-banner",
-      closeSelector: ".nte-rate-banner-close",
-      html: `
-        <div class="nte-rate-banner-text">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-          <span>Enjoying the extension? <a href="${escape_html_attr(store.url)}" data-open-new-tab="true" rel="noopener noreferrer">Leave a quick review</a> on the ${escape_html(store.label)} if you like it.</span>
-        </div>
-        <button type="button" class="nte-rate-banner-close" title="Dismiss">×</button>
-      `,
-    });
-  }
+  const review_banner = store_review_banner_config();
+  if (review_banner) await append_options_prompt_banner(banners, review_banner);
 
   const option_names = [
     ...get_option_names(),
@@ -7741,8 +7747,6 @@ function render_bulk_cancel_into(bulk_inner) {
 }
 
 const mass_send_config_key = "mass_send_config";
-const mass_send_rate_unlocked_key = "mass_send_rate_unlocked";
-const mass_send_rate_store_opened_key = "mass_send_rate_store_opened";
 let ms_poll_timer = null;
 let ms_inventory_session_items = null;
 let ms_inventory_session_promise = null;
@@ -8797,55 +8801,6 @@ async function render_mass_send_panel(root) {
     return;
   }
 
-  let store = get_extension_store_review_info();
-  let unlock_st = await get_storage([
-    mass_send_rate_unlocked_key,
-    mass_send_rate_store_opened_key,
-  ]);
-  let rate_unlocked = !!unlock_st[mass_send_rate_unlocked_key];
-  let store_opened = !!unlock_st[mass_send_rate_store_opened_key];
-  if (run !== ms_render_run) return;
-  if (!store) {
-    // No store page for this runtime — don't brick Mass Sending.
-    if (!rate_unlocked) {
-      await set_storage({ [mass_send_rate_unlocked_key]: true });
-      rate_unlocked = true;
-    }
-  } else if (!rate_unlocked) {
-    root.dataset.msMounted = "1";
-    root.innerHTML = `<div class="ms-rate-gate">
-      <div class="ms-rate-gate-glow" aria-hidden="true"></div>
-      <div class="ms-rate-gate-stars" aria-hidden="true">
-        <span>★</span><span>★</span><span>★</span><span>★</span><span>★</span>
-      </div>
-      <div class="ms-rate-gate-kicker">${escape_html(store.label)}</div>
-      <h3 class="ms-rate-gate-title">Unlock Mass Sending</h3>
-      <p class="ms-rate-gate-copy">Rate the extension <strong>5 stars</strong> and leave a short review. Then come back here.</p>
-      <a href="${escape_html_attr(store.url)}" data-open-new-tab="true" rel="noopener noreferrer" class="ms-rate-gate-cta" id="ms-rate-open">
-        <span class="ms-rate-gate-cta-star" aria-hidden="true">★</span>
-        Rate 5 stars on ${escape_html(store.label)}
-      </a>
-      <button type="button" class="ms-rate-gate-unlock${store_opened ? " is-shown" : ""}" id="ms-rate-unlock"${store_opened ? "" : " hidden"}>I've rated 5 stars</button>
-    </div>`;
-    bind_popup_external_links();
-    let open_btn = root.querySelector("#ms-rate-open");
-    let unlock_btn = root.querySelector("#ms-rate-unlock");
-    open_btn?.addEventListener("click", () => {
-      void set_storage({ [mass_send_rate_store_opened_key]: true });
-      if (!unlock_btn) return;
-      unlock_btn.classList.add("is-shown");
-      unlock_btn.hidden = false;
-    });
-    unlock_btn?.addEventListener("click", async () => {
-      await set_storage({
-        [mass_send_rate_unlocked_key]: true,
-        [mass_send_rate_store_opened_key]: true,
-      });
-      await render_mass_send_panel(root);
-    });
-    return;
-  }
-
   let progress = await ms_send("ms_progress");
   let recent = await ms_send("ms_recent");
   let trade_limit = await ms_send("ms_trade_limit");
@@ -8998,6 +8953,9 @@ async function render_mass_send_panel(root) {
     recent_items = `<div class="ta-recent-empty">No mass sends yet.</div>`;
   }
 
+  let banners = document.createDocumentFragment();
+  let review_banner = store_review_banner_config();
+  if (review_banner) await append_options_prompt_banner(banners, review_banner);
   if (run !== ms_render_run) return;
   let shown_items = JSON.stringify([cfg.offer_slots, cfg.request_slots]);
   root.innerHTML = `
@@ -9234,6 +9192,7 @@ async function render_mass_send_panel(root) {
   void ms_fill_user_avatars(root);
   void paint_ms_two_step_notice(root, run);
   if (typeof init_tap_tooltips === "function") init_tap_tooltips(root);
+  root.prepend(banners);
   bind_popup_external_links();
 
   async function ms_submit_2fa() {
@@ -9894,11 +9853,7 @@ async function render_mass_send_panel(root) {
     if (!start_res || start_res.ok === false) {
       let line = root.querySelector("#ms-progress-line");
       if (line) {
-        // The background only sends this exact error for the rate gate.
-        let rate_gated = /rate the extension/i.test(start_res?.error || "");
-        line.textContent = rate_gated
-          ? "Rate the extension 5 stars to unlock Mass Sending."
-          : start_res?.error || "Couldn't reach the extension. Try again.";
+        line.textContent = start_res?.error || "Couldn't reach the extension. Try again.";
         line.classList.add("ta-err");
       }
       return;

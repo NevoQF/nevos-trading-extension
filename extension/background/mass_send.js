@@ -4,7 +4,6 @@ const mass_send_send_url = "https://trades.roblox.com/v2/trades/send";
 // Time between trades the user can pick, in seconds. Each wait varies up to 15% either way.
 const ms_gap_choices = [3, 15, 30, 60, 120];
 const mass_send_rate_limit_wait_ms = 61000;
-const mass_send_rate_unlocked_key = "mass_send_rate_unlocked";
 const ms_totp_secret_key = "roblox_totp_secret_b32";
 const ms_totp_mode_key = "roblox_totp_storage_mode";
 const ms_totp_enc_key = "roblox_totp_encrypted_blob";
@@ -2954,17 +2953,6 @@ function mass_send_handle_message(message, respond) {
     }
     (async () => {
       try {
-        let unlocked =
-          typeof get_local_value === "function"
-            ? await get_local_value(mass_send_rate_unlocked_key)
-            : true;
-        if (!unlocked) {
-          respond({
-            ok: false,
-            error: "Rate the extension 5 stars to unlock Mass Sending.",
-          });
-          return;
-        }
         // Another settings window may have started one; saying ok would look like this one is running.
         if (ms_state.running) {
           respond({ ok: false, error: "A mass send is already running. Stop it first." });
