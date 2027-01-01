@@ -33,6 +33,8 @@ let ms_state = {
   // A test run checks who would get the trade and sends nothing; preview lists them.
   test: false,
   preview: [],
+  // Test run: what Roblox said when it blamed our own account. Only a real send can tell if it's true.
+  sender_doubt: "",
 };
 let ms_abort = false;
 // Bumped on every run start and stop so a stale loop can never keep sending.
@@ -72,6 +74,7 @@ function ms_default_state() {
     skip_reasons: {},
     test: false,
     preview: [],
+    sender_doubt: "",
   };
 }
 
@@ -1149,6 +1152,10 @@ const mass_send_couldnt_key = "mass_send_couldnt_send";
 const ms_couldnt_ms = 7 * 86400000;
 // A skipped person costs a few quick requests; this pause keeps a run of skips gentle on Roblox.
 const ms_skip_pause_ms = 600;
+// Roblox now and then says our own account can't trade when it can, so only the send itself is believed.
+// This many sends in a row refused because of our account, this far apart, stop the run.
+const ms_max_sender_refusals = 3;
+const ms_sender_refusal_pause_ms = 5000;
 
 async function ms_load_couldnt() {
   let raw = typeof get_local_value === "function" ? await get_local_value(mass_send_couldnt_key) : null;
@@ -1180,6 +1187,12 @@ async function ms_can_trade_with(user_id) {
   } catch {
     return null;
   }
+}
+
+// Roblox names the side that can't trade in `field` (7 can't trade, 10 invalid partner, 22 privacy too strict).
+function ms_is_sender_refusal(data) {
+  let err = data?.errors?.[0];
+  return [7, 10, 22].includes(Number(err?.code)) && /sender/i.test(String(err?.field || ""));
 }
 
 function ms_sender_cannot_trade_error(status) {
@@ -2563,6 +2576,7 @@ async function ms_run(config) {
     ms_state.phase = "sending";
     let used_offer_ids = new Set();
     let consecutive_failures = 0;
+    let sender_refusals = 0;
     let request_counts = new Map();
     for (let id of request_assets) request_counts.set(id, (request_counts.get(id) || 0) + 1);
     for (let i = 0; i < candidates.length; i++) {
@@ -2602,9 +2616,9 @@ async function ms_run(config) {
       // Before paging through their items: can they get a trade at all, and do they still have the items?
       let can = await ms_can_trade_with(recipient_id);
       if (is_stale()) return;
-      if (can && !can.canTrade) {
-        // An answer about our own side (settings or account) would turn down every trade.
-        if (/^sender/i.test(String(can.status || ""))) throw new Error(ms_sender_cannot_trade_error(can.status));
+      // An answer about our own side is often wrong: try the send and let Roblox refuse it for real.
+      let sender_doubt = can?.canTrade === false && /^sender/i.test(String(can.status || ""));
+      if (can && !can.canTrade && !sender_doubt) {
         ms_skip(ms_state, "cant_trade");
         if (!test) await ms_remember_couldnt([String(recipient_id)]);
         await ms_sleep(ms_skip_pause_ms);
@@ -2649,6 +2663,7 @@ async function ms_run(config) {
       if (test) {
         // Counts for the test and uses up offer copies the way a real send would.
         run_state.sent++;
+        if (sender_doubt) ms_state.sender_doubt = String(can.status);
         for (let id of offer_instances) used_offer_ids.add(String(id));
         let name = await ms_fetch_username(recipient_id);
         if (is_stale()) return;
@@ -2720,13 +2735,24 @@ async function ms_run(config) {
           request_robux,
         });
         consecutive_failures = 0;
+        sender_refusals = 0;
         if (is_stale()) return;
       } else {
         let roblox_msg = ms_trade_error_message(result.data);
-        if (ms_is_skip_recipient_error(roblox_msg)) {
+        let is_skip = ms_is_skip_recipient_error(roblox_msg);
+        let is_challenge_hiccup = /challenge/i.test(roblox_msg);
+        if (ms_is_sender_refusal(result.data) || (sender_doubt && is_skip && !is_challenge_hiccup)) {
+          if (++sender_refusals >= ms_max_sender_refusals)
+            throw new Error(ms_sender_cannot_trade_error(sender_doubt ? can.status : roblox_msg));
+          ms_skip(ms_state, "cant_trade");
+          await ms_sleep(ms_sender_refusal_pause_ms);
+          continue;
+        }
+        if (is_skip) {
+          sender_refusals = 0;
           ms_skip(ms_state, "cant_trade");
           // "Invalid challenge id" is a 2-step hiccup, not something about them.
-          if (!/challenge/i.test(roblox_msg)) await ms_remember_couldnt([String(recipient_id)]);
+          if (!is_challenge_hiccup) await ms_remember_couldnt([String(recipient_id)]);
           continue;
         }
         ms_state.failed++;

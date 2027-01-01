@@ -8500,7 +8500,10 @@ function ms_progress_text(progress) {
     return reason;
   }
   if (progress.test && progress.phase === "done") {
-    return `Test run: ${progress.sent || 0} would get this trade, ${progress.skipped || 0} skipped${ms_skip_reasons_text(progress)}. Nothing was sent.`;
+    let doubt = progress.sender_doubt
+      ? ` Roblox also said your account may not be able to trade (${progress.sender_doubt}). That's often wrong, and a real run stops by itself if it's true.`
+      : "";
+    return `Test run: ${progress.sent || 0} would get this trade, ${progress.skipped || 0} skipped${ms_skip_reasons_text(progress)}. Nothing was sent.${doubt}`;
   }
   if (progress.total > 0 || progress.sent > 0 || progress.failed > 0) {
     return `Done — ${progress.sent || 0} sent, ${progress.skipped || 0} skipped${ms_skip_reasons_text(progress)}, ${progress.failed || 0} failed`;
