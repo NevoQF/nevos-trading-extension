@@ -17713,8 +17713,10 @@
     }
   } catch {}
   schedule_trade_ui_refresh(0, true);
-  schedule_trade_ui_refresh(1500, true);
-  schedule_trade_ui_refresh(4000, true);
+  // Own timers: the scheduler keeps only its latest call. The watchers above are paused for the
+  // first 2.8 s, so item cards that mount in that gap get their values from these passes.
+  for (let delay of [1500, 3000, 4000])
+    setTimeout(() => schedule_trade_ui_refresh(0), delay);
   // missing-chrome watch: present -> missing (1 refresh/s, 5 tries per page + selected trade) -> gave up; chrome back or a new key re-arms
   let trade_ui_missing_chrome_key = "",
     trade_ui_missing_chrome_tries = 0;
