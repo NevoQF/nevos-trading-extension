@@ -1178,6 +1178,17 @@
               </div>
             </section>
 
+            <section class="ta-notif-settings-section"${chrome.notifications?.create ? "" : " hidden"}>
+              <div class="ta-notif-settings-section-title">Browser</div>
+              <label class="ta-notif-settings-toggle-row">
+                <span>
+                  <strong>Browser notifications</strong>
+                  <em>Pops up when a new trade ad matches, even with this window closed. Several at once come as one.</em>
+                </span>
+                <input type="checkbox" id="ta-notif-settings-browser" ${state?.browserNotify === true ? "checked" : ""} />
+              </label>
+            </section>
+
             <section class="ta-notif-settings-section">
               <div class="ta-notif-settings-section-title">Discord</div>
               <label class="ta-notif-settings-toggle-row">
@@ -1429,6 +1440,7 @@
           hideAdTier: Number(overlay.querySelector("#ta-notif-settings-hide-ad-tier")?.value) || 0,
           ignoredUsers: trade_ad_notif_normalize_ignore_names(lines),
           dismissedTrades: dismissed,
+          browserNotify: overlay.querySelector("#ta-notif-settings-browser")?.checked === true,
           webhookEnabled: webhook_enabled_input?.checked === true,
           webhookUrl: String(webhook_url_input?.value || "").trim(),
           webhookPing: webhook_ping_input?.checked === true,

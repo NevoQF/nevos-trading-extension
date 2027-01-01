@@ -9918,12 +9918,13 @@ refresh_all_panels().then(() => maybe_focus_mass_send_2fa()).then(open_import_fr
 // Opened by open_import_in_tab: land on the import button with a short note.
 async function open_import_from_hash() {
   let target = location.hash.slice(1);
-  if (target !== "settings-import" && target !== "mass-import" && target !== "alerts-import") return;
+  if (target !== "settings-import" && target !== "mass-import" && target !== "alerts-import" && target !== "alerts") return;
   history.replaceState(null, "", location.pathname);
-  if (target === "alerts-import") {
+  // "alerts" is where a trade ad notification lands.
+  if (target === "alerts-import" || target === "alerts") {
     // The import button is in Ads → Trade Ad Notifications → Settings; the alerts panel opens it once loaded.
     globalThis.__nte_ads_active_category = "notifs";
-    globalThis.__nte_import_hint = "alerts";
+    if (target === "alerts-import") globalThis.__nte_import_hint = "alerts";
     document.querySelector('.tab[data-tab="tradeads"]')?.click();
     return;
   }

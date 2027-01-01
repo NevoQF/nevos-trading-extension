@@ -55,6 +55,9 @@ function trade_ad_notif_default_state() {
     lastScannedCreatedAt: 0,
     minOverpayAmount: TradeAdNotificationsCore.OVERPAY_DEFAULT_MIN_DIFF,
     minOverpayPercent: TradeAdNotificationsCore.OVERPAY_DEFAULT_MIN_PERCENT,
+    // Browser notifications for new alerts; browserSentAdIds keeps each ad to one.
+    browserNotify: false,
+    browserSentAdIds: [],
     // Discord: new alerts also go to this webhook, with an optional ping. webhookSentAdIds keeps each ad
     // to one message; webhookLastError is shown in Alert Settings.
     webhookEnabled: false,
@@ -602,6 +605,7 @@ function trade_ad_notif_state_for_ui(state) {
     ...state,
     matches: trade_ad_notif_filter_matches(state),
     webhookSentAdIds: undefined,
+    browserSentAdIds: undefined,
   };
 }
 
@@ -1370,12 +1374,64 @@ async function trade_ad_notif_poll_once(options) {
     await trade_ad_notif_load_poster_tiers(state, 2).catch(() => {});
     state.lastPollAt = Date.now();
     let saved = await trade_ad_notif_commit_poll(state);
+    await trade_ad_notif_send_browser(saved).catch(() => {});
     await trade_ad_notif_send_webhook(saved).catch(() => {});
     return saved;
   } finally {
     trade_ad_notif_poll_in_flight = false;
   }
 }
+
+// ---- Browser notifications -------------------------------------------------------------------------
+const trade_ad_alert_notification_prefix = "nte_trade_ad_alert_";
+
+function trade_ad_notif_profit_text(match) {
+  return `+${trade_ad_notif_short(match.overpayAmount)} (+${Math.round(Number(match.overpayPercent) || 0)}%) for your ${trade_ad_notif_plain_text(match.wantedItem?.name || match.wantedItem?.acronym || "item", 60)}`;
+}
+
+// One notification per check: the ad itself, or the best few when several came at once.
+async function trade_ad_notif_send_browser(state) {
+  if (!state?.enabled || state.browserNotify !== true || !chrome.notifications?.create) return;
+  let fresh = trade_ad_notif_unsent(state, state.browserSentAdIds);
+  if (!fresh.length) return;
+  let latest = await trade_ad_notif_load_state();
+  latest.browserSentAdIds = [...new Set([...(latest.browserSentAdIds || []).map(String), ...fresh.map((m) => String(m.adId))])].slice(-trade_ad_notif_webhook_sent_max);
+  await trade_ad_notif_save_state(latest);
+  let best = fresh.sort((a, b) => (Number(b.overpayAmount) || 0) - (Number(a.overpayAmount) || 0));
+  let [ad] = best;
+  let single = best.length === 1;
+  let offer = (Array.isArray(ad.offerItems) ? ad.offerItems : []).slice(0, 4).map((item) => trade_ad_notif_plain_text(item.name || item.acronym || "Item", 40));
+  if (Number(ad.haveRobux) > 0) offer.push(`${trade_ad_notif_short(ad.haveRobux)} Robux`);
+  let user_id = Number(ad.userId) || 0;
+  let options = {
+    type: "basic",
+    iconUrl: extension_notification_icon_url("assets/icons/logo128.png"),
+    title: single ? trade_ad_notif_profit_text(ad) : `${best.length} new trade ads for your items`,
+    message: single
+      ? `${trade_ad_notif_plain_text(ad.username || `User ${user_id}`, 40)} offers ${offer.join(", ") || "items"}`
+      : best.slice(0, 3).map(trade_ad_notif_profit_text).join("\n"),
+    contextMessage: single ? "Click to open a trade with them" : "Click to see them all",
+    priority: 2,
+  };
+  await new Promise((resolve) => {
+    chrome.notifications.create(`${trade_ad_alert_notification_prefix}${single && user_id ? `u${user_id}_` : ""}${Date.now()}`, options, () => {
+      if (chrome.runtime.lastError) console.info("Nevos Trading Extension: trade ad alert failed:", chrome.runtime.lastError.message);
+      resolve();
+    });
+  });
+}
+
+// Where a click on an alert goes: a trade with that trader, or the alerts list.
+function trade_ad_alert_notification_url(notification_id) {
+  let user_id = /^u(\d+)_/.exec(notification_id.slice(trade_ad_alert_notification_prefix.length))?.[1];
+  return user_id ? `https://www.roblox.com/users/${user_id}/trade` : chrome.runtime.getURL("popup/popup.html#alerts");
+}
+
+chrome.notifications?.onClicked?.addListener((notification_id) => {
+  if (!notification_id.startsWith(trade_ad_alert_notification_prefix)) return;
+  chrome.notifications.clear(notification_id);
+  chrome.tabs.create({ url: trade_ad_alert_notification_url(notification_id) });
+});
 
 // ---- Discord webhook ------------------------------------------------------------------------------
 // New alerts go to the user's webhook a few at a time, each ad once. Only ads posted in the last
@@ -1542,18 +1598,23 @@ async function trade_ad_notif_post_webhook(url, payload) {
   return { ok: false, status, error: trade_ad_notif_webhook_error(status, timed_out) };
 }
 
+// Shown alerts that are new enough and not in sent_ids, oldest first.
+function trade_ad_notif_unsent(state, sent_ids) {
+  let sent = new Set((sent_ids || []).map(String));
+  // "Now" by the feed's own clock (the server stamps it), so a computer clock that is off doesn't stop sending.
+  let now = Number(state.lastFeedFetchedAt) || Date.now();
+  return trade_ad_notif_filter_matches(state)
+    .filter((m) => m?.adId != null && !sent.has(String(m.adId)) && trade_ad_notif_created_ms(m) > 0 && now - trade_ad_notif_created_ms(m) <= trade_ad_notif_webhook_fresh_ms)
+    .sort((a, b) => trade_ad_notif_created_ms(a) - trade_ad_notif_created_ms(b));
+}
+
 // Sends what is new since the last check. Only the webhook's own fields are written back, onto a fresh
 // copy of the state, so a dismiss or settings change made meanwhile is kept. A webhook Discord says is
 // gone (401, 403, 404) is turned off.
 async function trade_ad_notif_send_webhook(state) {
   let settings = trade_ad_notif_webhook_settings(state);
   if (!state?.enabled || !settings) return;
-  let sent = new Set((state.webhookSentAdIds || []).map(String));
-  // "Now" by the feed's own clock (the server stamps it), so a computer clock that is off doesn't stop sending.
-  let now = Number(state.lastFeedFetchedAt) || Date.now();
-  let fresh = trade_ad_notif_filter_matches(state)
-    .filter((m) => m?.adId != null && !sent.has(String(m.adId)) && trade_ad_notif_created_ms(m) > 0 && now - trade_ad_notif_created_ms(m) <= trade_ad_notif_webhook_fresh_ms)
-    .sort((a, b) => trade_ad_notif_created_ms(a) - trade_ad_notif_created_ms(b))
+  let fresh = trade_ad_notif_unsent(state, state.webhookSentAdIds)
     .slice(0, trade_ad_notif_webhook_per_message * trade_ad_notif_webhook_messages_per_poll);
   if (!fresh.length) return;
   let people = await trade_ad_notif_webhook_people(fresh);
@@ -1690,8 +1751,8 @@ function trade_ad_notif_handle_message(message, respond) {
       state.disabledWantItemIds = trade_ad_notif_normalize_disabled_want_items(
         prev.disabledWantItemIds,
       );
-      // Clearing the list keeps the Discord settings, and what was already sent stays sent.
-      for (let key of ["webhookEnabled", "webhookUrl", "webhookPing", "webhookDiscordId", "webhookSentAdIds"]) state[key] = prev[key];
+      // Clearing the list keeps the notification settings, and what was already sent stays sent.
+      for (let key of ["browserNotify", "browserSentAdIds", "webhookEnabled", "webhookUrl", "webhookPing", "webhookDiscordId", "webhookSentAdIds"]) state[key] = prev[key];
       await trade_ad_notif_save_state(state);
       respond({ ok: true, state: trade_ad_notif_state_for_ui(state) });
     })();
@@ -1887,6 +1948,10 @@ function trade_ad_notif_handle_message(message, respond) {
           message.hideAdTier != null ? message.hideAdTier : prev.hideAdTier,
         ),
       };
+      next.browserNotify = message.browserNotify != null ? message.browserNotify === true : prev.browserNotify === true;
+      // Turned on: start from now, like the webhook below.
+      if (next.browserNotify && !prev.browserNotify)
+        next.browserSentAdIds = trade_ad_notif_filter_matches(prev).map((m) => String(m.adId)).slice(-trade_ad_notif_webhook_sent_max);
       // Discord: a link that isn't a Discord webhook turns it off; a ping needs a valid user ID.
       let webhook_url = normalize_inbound_trade_notification_webhook_url(message.webhookUrl != null ? message.webhookUrl : prev.webhookUrl);
       let discord_id = normalize_inbound_trade_notification_discord_id(message.webhookDiscordId != null ? message.webhookDiscordId : prev.webhookDiscordId);
