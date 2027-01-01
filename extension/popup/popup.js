@@ -7868,6 +7868,7 @@ function ms_default_config() {
     avoid_recent_days: 2,
     max_owned_days: 0,
     skip_richest: 0,
+    skip_friends: false,
     gap_seconds: 3,
     cancel_after_days: 0,
     blocked_users: [],
@@ -8182,6 +8183,7 @@ function ms_normalize_config(raw) {
       cfg.max_owned_days != null ? cfg.max_owned_days : base.max_owned_days,
     ),
     skip_richest: ms_clamp_skip_richest(cfg.skip_richest),
+    skip_friends: cfg.skip_friends === true,
     gap_seconds: ms_gap_options.some(([s]) => s === Number(cfg.gap_seconds)) ? Number(cfg.gap_seconds) : base.gap_seconds,
     cancel_after_days: ms_cancel_options.some(([d]) => d === Number(cfg.cancel_after_days))
       ? Number(cfg.cancel_after_days)
@@ -8440,6 +8442,7 @@ function ms_config_summary(cfg) {
   if (owned > 0) parts.push(`own ≤${owned}d`);
   let richest = ms_clamp_skip_richest(cfg?.skip_richest);
   if (richest > 0) parts.push(`skip top ${richest}`);
+  if (cfg?.skip_friends === true) parts.push("skip friends");
   let gap = Number(cfg?.gap_seconds);
   if (gap > 3) parts.push(gap < 60 ? `${gap}s apart` : `${gap / 60}m apart`);
   if (blocked > 0) parts.push(`${blocked} blocked`);
@@ -8716,6 +8719,7 @@ function ms_start_config(cfg, test = false) {
     avoid_recent_days: cfg.avoid_recent_days,
     max_owned_days: cfg.max_owned_days,
     skip_richest: cfg.skip_richest,
+    skip_friends: cfg.skip_friends,
     gap_seconds: cfg.gap_seconds,
     blocked_users: cfg.blocked_users,
     test,
@@ -9060,6 +9064,16 @@ async function render_mass_send_panel(root) {
               <input type="number" id="ms-skip-richest" min="0" max="1000" step="50" value="${cfg.skip_richest}" />
               <span class="ms-config-suffix">players</span>
             </span>
+          </label>
+          <label class="ms-config-row">
+            <span class="ms-config-row-label">
+              Skip friends
+              ${ms_field_help_html(
+                "About skip friends",
+                "Don’t send to anyone on your Roblox friends list. The list is read fresh at the start of every run.",
+              )}
+            </span>
+            <span class="ta-switch"><input type="checkbox" id="ms-skip-friends" ${cfg.skip_friends ? "checked" : ""}/><span class="ta-switch-knob" aria-hidden="true"></span></span>
           </label>
           <label class="ms-config-row">
             <span class="ms-config-row-label">
@@ -9522,6 +9536,11 @@ async function render_mass_send_panel(root) {
   });
   root.querySelector("#ms-skip-richest")?.addEventListener("change", () => {
     void persist_filters();
+  });
+  root.querySelector("#ms-skip-friends")?.addEventListener("change", async (event) => {
+    cfg = await ms_update_config({ skip_friends: event.target.checked });
+    let summary_el = root.querySelector("#ms-config-summary");
+    if (summary_el) summary_el.textContent = ms_config_summary(cfg);
   });
   root.querySelector("#ms-gap")?.addEventListener("change", async (event) => {
     cfg = await ms_update_config({ gap_seconds: Number(event.target.value) });

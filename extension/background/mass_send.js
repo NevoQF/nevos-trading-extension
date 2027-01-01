@@ -1081,6 +1081,34 @@ function ms_filter_richest_users(candidates, richest_ids) {
   return (candidates || []).filter((row) => !richest.has(Number(row?.user_id) || 0));
 }
 
+// Everyone on the account's friends list, 50 a page (Roblox allows 1,000 friends).
+async function ms_fetch_friend_ids(self_id) {
+  let ids = new Set();
+  let cursor = "";
+  try {
+    for (let page = 0; page < 40; page++) {
+      if (ms_abort) return ids;
+      let url = `https://friends.roblox.com/v1/users/${self_id}/friends/find?limit=50`;
+      if (cursor) url += `&cursor=${encodeURIComponent(cursor)}`;
+      let resp = await fetch_with_timeout(url, { credentials: "include" });
+      for (let tries = 0; resp.status === 429 && tries < 3 && !ms_abort; tries++) {
+        await ms_sleep(10000);
+        resp = await fetch_with_timeout(url, { credentials: "include" });
+      }
+      if (!resp.ok) throw new Error(`Roblox returned ${resp.status}`);
+      let data = await resp.json();
+      if (!Array.isArray(data?.PageItems)) throw new Error("the list could not be read");
+      for (let row of data.PageItems) if (Number(row?.id) > 0) ids.add(Number(row.id));
+      cursor = data.NextCursor || "";
+      if (!cursor) break;
+    }
+  } catch (err) {
+    // Sending to friends the user asked to skip would be worse than not sending.
+    throw new Error(`Couldn't load your friends list (${err?.message || err}). Turn off Skip friends, or try again later.`);
+  }
+  return ids;
+}
+
 function ms_filter_blocked_users(candidates, blocked_users) {
   if (!Array.isArray(candidates) || !candidates.length) return candidates || [];
   let blocked = new Set();
@@ -2519,6 +2547,14 @@ async function ms_run(config) {
     note_pool(`within max owned days`, candidates);
     candidates = ms_filter_blocked_users(candidates, blocked_users);
     note_pool("not blocked", candidates);
+    if (config?.skip_friends === true && candidates.length) {
+      ms_state.status = "Loading your friends list…";
+      let friends = await ms_fetch_friend_ids(self_id);
+      if (ms_abort || is_stale()) throw new Error("Cancelled by user");
+      candidates = candidates.filter((row) => !friends.has(Number(row.user_id)));
+      note_pool("not your friends", candidates);
+      ms_state.status = "Filtering recipients…";
+    }
     if (skip_richest > 0 && candidates.length) {
       let richest = await ms_fetch_richest_ids(skip_richest, (text) => {
         if (!is_stale()) ms_state.status = text;
