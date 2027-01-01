@@ -208,6 +208,11 @@
     const style = document.createElement("style");
     style.id = style_id;
     style.textContent = `
+      /* Roblox floats the cards, which only line up at equal heights. The value makes some cards taller,
+         so a card could catch on its neighbour and leave a hole; flex rows keep them in order. */
+      .friends-content > ul.avatar-cards:has(.nte-friend-value-row){display:flex;flex-wrap:wrap}
+      .friends-content > ul.avatar-cards:has(.nte-friend-value-row)::before,
+      .friends-content > ul.avatar-cards:has(.nte-friend-value-row)::after{display:none}
       .nte-friend-value-row{margin-top:4px}
       .nte-friend-value{
         display:inline-flex;align-items:center;gap:6px;max-width:100%;
