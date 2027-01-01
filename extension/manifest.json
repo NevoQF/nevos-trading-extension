@@ -223,7 +223,8 @@
         "shared/build_variant.js",
         "shared/nte_history_proof_styles.js",
         "content/catalog_item_intel.js",
-        "content/rolimons_item_page.js"
+        "content/rolimons_item_page.js",
+        "content/rolimons_trade_ads_extras.js"
       ],
       "matches": [
         "https://www.rolimons.com/item/*",
@@ -248,6 +249,7 @@
     {
       "js": [
         "shared/browser_compat.js",
+        "shared/build_variant.js",
         "content/rolimons_trade_ads_extras.js"
       ],
       "matches": [

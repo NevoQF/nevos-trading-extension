@@ -1,8 +1,14 @@
-// Rolimons trade-ad pages: Offer Robux filter (page-world patch), a badge
+// Rolimons trade-ad pages: Offer Robux filter and fewest-ads sort (page-world patch), a badge
 // with each poster's trade-ad count, and a "$" sales panel per item.
+// Item pages: the same count and value badges in the owner lists.
 (() => {
   const OPTION_NAME = "Fix Rolimons Pages";
+  const EXACT_OPTION = "Exact Trade Ad Counts";
+  // LITE has no server to ask for ad counts.
+  const IS_LITE = typeof nte_is_lite === "function" && nte_is_lite();
   const PATCH_PATH = "scripts/rolimons_trade_ads_patch.js";
+  const OWNER_LISTS = "#owner_list_tabsContent";
+  const OWNER_LINKS = `${OWNER_LISTS} a.owner-name-text[href*="/player/"]`;
   const TIER_LABELS = { 0: "<10 ads", 10: "10+ ads", 100: "100+ ads", 1000: "1k+ ads", 10000: "10k+ ads" };
   // ad tiers: active -> backing-off (3 s, 6 s, 12 s, then every 3 min) -> active; a success resets
   let tiers = {};
@@ -21,6 +27,10 @@
   const TIER_SLOW_RETRY_MS = 3 * 60 * 1000;
   // New ads trickle in every second: wait between lookups so they go out in batches.
   const TIER_MIN_GAP_MS = 3000;
+  // Sorting needs more traders than this page shows, so it asks a little faster.
+  const SORT_MIN_GAP_MS = 1000;
+  let sort_ids = [];
+  let exact_counts = true;
   // "Hide traders with many ads" from the alert settings: 0 = off, else the lowest tier that is hidden.
   const ALERTS_STATE_KEY = "trade_ad_notifications_state";
   let hide_tier = 0;
@@ -55,6 +65,7 @@
     let script = document.createElement("script");
     script.id = "nte-roli-trade-ads-patch";
     script.src = chrome.runtime.getURL(PATCH_PATH);
+    if (!IS_LITE) script.dataset.adSort = "1";
     (document.head || document.documentElement).appendChild(script);
   }
 
@@ -68,6 +79,9 @@
 .mix_item.nte-ad-hidden{display:none!important}
 .nte-ad-hidden-note{margin:8px 0;padding:6px 10px;border-radius:8px;font-size:12px;color:rgba(255,255,255,.7);background:rgba(255,255,255,.06)}
 .nte-ad-value{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;line-height:16px;vertical-align:middle;color:#7cc4ff;background:rgba(124,196,255,.12);font-variant-numeric:tabular-nums}
+.nte-ad-pills{display:inline-block;white-space:nowrap}
+.nte-ad-pills .nte-ad-tier{margin-left:6px}
+.nte-ad-pills .nte-ad-value{margin-left:4px}
 .nte-sp-btn{position:absolute;top:4px;left:4px;z-index:3;width:22px;height:22px;padding:0;border:0;border-radius:6px;background:rgba(20,22,26,.82);color:#e8c36a;font-weight:700;font-size:12px;line-height:22px;cursor:pointer;opacity:0;transition:opacity .15s}
 .position-relative:hover>.nte-sp-btn,.nte-sp-btn:focus-visible{opacity:1}
 @media (hover:none){.nte-sp-btn{opacity:1}}
@@ -93,10 +107,37 @@
     (document.head || document.documentElement).appendChild(style);
   }
 
+  const link_player_id = (link) => link?.getAttribute("href")?.match(/\/player\/(\d+)/)?.[1];
+
   function card_player(card) {
     let link = card.querySelector("a.ad_creator_name");
-    let id = link?.getAttribute("href")?.match(/\/player\/(\d+)/)?.[1];
+    let id = link_player_id(link);
     return id ? { id, link } : null;
+  }
+
+  // Everyone who gets badges: each ad's poster, and each row of the owner list that is showing.
+  function badge_spots() {
+    let spots = [];
+    for (let box of document.querySelectorAll(".mix_item")) {
+      let player = card_player(box);
+      if (player) spots.push({ box, ...player });
+    }
+    for (let name of document.querySelectorAll(OWNER_LINKS)) {
+      let box = name.closest("td");
+      let id = link_player_id(name);
+      if (box?.offsetParent && id) spots.push({ box, id, link: name.closest(".owner-name-wrap") || name, compact: true });
+    }
+    return spots;
+  }
+
+  function read_exact_option() {
+    try {
+      chrome.storage.local.get([EXACT_OPTION], (r) => {
+        if (chrome.runtime.lastError) return;
+        exact_counts = r?.[EXACT_OPTION] !== false;
+        paint();
+      });
+    } catch {}
   }
 
   function read_hide_tier() {
@@ -139,28 +180,32 @@
       if (hide) hidden += 1;
     }
     paint_hidden_note(hidden);
-    for (let card of document.querySelectorAll(".mix_item")) {
-      let player = card_player(card);
-      if (!player) continue;
+    for (let { box: card, ...player } of badge_spots()) {
       let tier = tiers[player.id];
       let badge = card.querySelector(".nte-ad-tier");
       if (tier === undefined || tier === null) {
-        badge?.remove();
+        (badge?.closest(".nte-ad-pills") || badge)?.remove();
         card.querySelector(".nte-ad-value")?.remove();
         continue;
       }
       if (!badge) {
         badge = document.createElement("span");
         badge.className = "nte-ad-tier";
-        player.link.after(badge);
+        if (player.compact) {
+          // The name column is narrow: both badges stay together and move under a long name.
+          let pills = document.createElement("span");
+          pills.className = "nte-ad-pills";
+          pills.append(badge);
+          player.link.after(pills);
+        } else player.link.after(badge);
       }
-      let count = ad_counts[player.id];
+      let count = exact_counts ? ad_counts[player.id] : null;
       let label = count != null ? `${count.toLocaleString("en-US")} ad${count === 1 ? "" : "s"}` : TIER_LABELS[tier] || "";
       if (badge.textContent !== label) badge.textContent = label;
       let title = "Trade ads this player has created on Rolimons";
       if (badge.title !== title) badge.title = title;
       badge.classList.toggle("is-heavy", tier >= 1000);
-      paint_value(card, player.id, badge);
+      paint_value(card, player.id, badge, player.compact);
     }
   }
 
@@ -171,7 +216,7 @@
     return String(n);
   }
 
-  function paint_value(card, id, after) {
+  function paint_value(card, id, after, compact) {
     let value = player_values[id];
     let pill = card.querySelector(".nte-ad-value");
     if (!(value >= 0)) {
@@ -183,29 +228,31 @@
       pill.className = "nte-ad-value";
       after.after(pill);
     }
-    let label = `${format_short(value)} value`;
+    let label = `${format_short(value)}${compact ? "" : " value"}`;
     if (pill.textContent !== label) pill.textContent = label;
     let title = `Inventory value on Rolimons: ${value.toLocaleString()}`;
     if (pill.title !== title) pill.title = title;
   }
 
   async function load_missing() {
+    if (IS_LITE) return;
     if (Date.now() < tier_retry_at) return paint();
     let ids = [];
-    for (let card of document.querySelectorAll(".mix_item")) {
-      let id = card_player(card)?.id;
+    for (let id of [...badge_spots().map((spot) => spot.id), ...sort_ids]) {
       if (
-        id &&
         (!(id in tiers) || (tiers[id] === null && Date.now() > (tier_skip_until[id] || 0))) &&
         !pending.has(id) &&
         !ids.includes(id)
       )
         ids.push(id);
     }
-    if (!ids.length) return paint();
+    if (!ids.length) {
+      send_sort_counts();
+      return paint();
+    }
     ids = ids.slice(0, 30);
     ids.forEach((id) => pending.add(id));
-    tier_retry_at = Date.now() + TIER_MIN_GAP_MS;
+    tier_retry_at = Date.now() + (sort_ids.length ? SORT_MIN_GAP_MS : TIER_MIN_GAP_MS);
     let res = await send_message({ type: "getPlayerAdTiers", ids });
     let players = res?.players || {};
     // ok with nothing usable is a decoy/non-2xx answer: count it as a failure.
@@ -235,11 +282,37 @@
       if (players[id] == null) tier_skip_until[id] = Date.now() + TIER_SKIP_RETRY_MS;
     }
     paint();
+    send_sort_counts();
     // The server answers a capped batch; ask again for the rest after the gap.
     if (usable) {
       clearTimeout(tier_retry_timer);
       tier_retry_timer = setTimeout(schedule, Math.max(0, tier_retry_at - Date.now()) + 50);
     }
+  }
+
+  // Tells the page script what is known so far (null: Rolimons couldn't say); it sorts once nobody is left.
+  function send_sort_counts() {
+    if (!sort_ids.length) return;
+    let counts = {};
+    let left = 0;
+    for (let id of sort_ids) {
+      if (id in tiers) counts[id] = ad_counts[id] ?? tiers[id];
+      else left += 1;
+    }
+    let total = sort_ids.length;
+    if (!left) sort_ids = [];
+    document.dispatchEvent(new CustomEvent("nte-ad-sort-counts", { detail: JSON.stringify({ counts, left, total }) }));
+  }
+
+  // The page script sends the traders it wants to sort, and an empty list when the sort is turned off.
+  function on_sort_request(event) {
+    try {
+      sort_ids = [...new Set(JSON.parse(event.detail).map(String))].filter((id) => /^\d+$/.test(id));
+    } catch {
+      sort_ids = [];
+    }
+    send_sort_counts();
+    schedule();
   }
 
   // Rolimons rewrites ad headers every second ("x seconds ago"), so throttle
@@ -436,21 +509,28 @@
     let tries = 0;
     let wait = setInterval(() => {
       tries += 1;
-      if (!document.querySelector(".mix_item") && tries < 60) return;
+      if (!document.querySelector(`.mix_item, ${OWNER_LINKS}`) && tries < 60) return;
       clearInterval(wait);
+      document.addEventListener("nte-ad-sort-request", on_sort_request);
       inject_robux_filter();
       ensure_styles();
       read_hide_tier();
+      read_exact_option();
       try {
         chrome.storage.onChanged.addListener((changes, area) => {
-          if (area === "local" && changes[ALERTS_STATE_KEY]) read_hide_tier();
+          if (area !== "local") return;
+          if (changes[ALERTS_STATE_KEY]) read_hide_tier();
+          if (changes[EXACT_OPTION]) read_exact_option();
         });
       } catch {}
+      // Switching between the owner lists shows rows that were already there.
+      document.getElementById("owner_list_tabs")?.addEventListener("click", schedule);
       mount_sales_buttons();
       schedule();
       let root =
         document.querySelector(".mix_container") ||
         document.querySelector(".trade_ads_container") ||
+        document.querySelector(OWNER_LISTS) ||
         document.body;
       new MutationObserver(schedule).observe(root, {
         childList: true,

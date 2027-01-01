@@ -333,6 +333,7 @@ Player, item, and ads pages on rolimons.com, plus the page-world scripts (`scrip
 | Mode from status text (SCP-5) | `scripts/rolimons_trade_calc_inventory_patch.js` → `status_text`, `inventory_mode_from_status`, `sync_source_select` | mine \| other \| unknown (from status text and select value) | DOM | |
 | Unused duplicate patch (SCF-1) | `scripts/rolimons_trade_calc_inventory_fix.js` | none (not loaded) | n/a | Known gap: unused file, not deleted |
 | Offer-Robux filter (SAP-1) | `scripts/rolimons_trade_ads_patch.js` → guard, wrapper, `rerun`, modal, button, chips, sync; `window.__nte_robux_filter` | off ⇄ on; each change calls `rerun()` | memory (window flag) | |
+| Fewest trade ads first (SAP-2, Full only) | `scripts/rolimons_trade_ads_patch.js` → `fewest_first`, `request_counts`, `set_sort`, `sync_sort`; `content/rolimons_trade_ads_extras.js` → `on_sort_request`, `send_sort_counts`; `sort_ids` | off ⇄ checking (chip counts up) → sorted; a filter change can go back to checking | localStorage `nte_trade_ads_fewest_first`; events `nte-ad-sort-request` and `nte-ad-sort-counts` | Added 2027-01-01. Sorts the newest 200 ads that pass the filters, once every count is in; traders with no count go last |
 
 ### 2FA autofill
 
